@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Central Repuestos Villalobos - Orden de Reparación</title>
+    
+    <!-- Librerías Externas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    
+    <!-- Vinculación del nuevo archivo CSS -->
+    <link rel="stylesheet" href="static/style_orden.css">
+</head>
+<body>
+    
+    <!-- Botón para volver en la esquina superior izquierda -->
+   <button id="ver" style="position: absolute; top: 20px; left: 20px; background: #343a40; z-index: 100;" onclick="window.history.back();">⬅️ Volver</button>
+    
+    <!-- Contenedor para los botones alineados a la derecha -->
+    <div style="position: absolute; top: 20px; right: 20px; display: flex; gap: 10px; z-index: 100;">
+        <button id="btn_imprimir" class="btn-oculto" style="background: #007bff;">🖨️ Imprimir Hoja</button>
+        <button id="btn_pdf" class="btn-oculto" style="background: #6c757d;">📄 Descargar PDF</button>
+        <button id="btn_guardar" style="background: #28a745; font-size: 15px; padding: 12px 20px; font-weight: bold; border-radius: 6px; border: none; color: white; cursor: pointer;">💾 Guardar Orden</button>
+    </div>
+    
+
+    <div class="hoja-presupuesto" id="boleta_pdf">
+        <div class="header-talonario">
+            <div class="header-info-empresa">
+                <div class="marcas-superiores">
+                    <div class="fila-marcas">
+                        <img src="static/logos/Electrolux_logo.png" alt="Electrolux">
+                        <img src="static/logos/Oster_logo.png" alt="Oster">
+                        <img src="static/logos/Ursus Trotter_Logo.png" alt="Ursus">
+                    </div>
+                    <div class="fila-marcas">
+                        <img src="static/logos/Mademsa_logo.png" alt="Mademsa">
+                        <img src="static/logos/Fensa_logo.png" alt="Fensa">
+                        <b class="multi-marcas-txt">MULTI MARCAS</b>
+                    </div>
+                </div>
+                <h2>CENTRAL REPUESTOS VILLALOBOS SpA</h2>
+                <div class="sub-footer-empresa">
+                    <div class="logo-recuadro">
+                        <img src="static/logos/logo.png" alt="Logo Central Repuestos">
+                    </div>
+                    <div class="comuna-wsp">
+                        <p class="rut-empresa">R.U.T.: 77.078.841-2</p>
+                        <p>VENTA DE REPUESTOS DE LINEA BLANCA</p>
+                        <p>SERVICIO TECNICO DE ELECTRODOMESTICOS</p>
+                        <p>Miraflores N° 981 - Local 2 - Temuco</p>
+                        <p>Celular: 9 9628 7333 | Whatsapp: +56 95992 8846</p>
+                        <p>Telefono Fijo: 452 73 65 73</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="header-n-orden">
+                <span class="etiqueta-n">Nº</span>
+                <span id="numero_orden_display" class="numero-rojo">00000</span>
+            </div>
+
+            <div class="header-derecha">
+                <div class="titulo-presupuesto">
+                    PRESUPUESTO - CONTRATO SERVICIOS<br>Y RECIBO DE REPARACION
+                </div>
+                <table class="tabla-status">
+                    <thead>
+                        <tr>
+                            <th>STATUS</th>
+                            <th>FECHA</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td style="font-weight: bold; background-color: #eef6ff; color: #004085;">RECEPCIÓN</td>
+                            <td style="padding: 0;"><input type="date" id="fecha_solicitud"></td>
+                        </tr>
+                        <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
+                        <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
+                        <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
+                        <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="franja-oscura" style="margin-top:0;">DATOS DEL CLIENTE</div>
+        
+        <div class="fila">
+            <div class="campo flex-2">
+                <label for="c_rut">R.U.T.:<span class="req">*</span></label>
+                <input type="text" id="c_rut" placeholder="12.345.678-9">
+            </div>
+            <div class="campo flex-3">
+                <label for="nombre">NOMBRE:<span class="req">*</span></label>
+                <input type="text" id="nombre" placeholder="Nombre completo">
+            </div>
+            <div class="campo flex-2">
+                <label for="celular">CELULAR:<span class="req">*</span></label>
+                <input type="text" id="celular" placeholder="9 1234 5678">
+            </div>
+            <div class="campo flex-2">
+                <label for="telefono">TELÉFONO:</label>
+                <input type="text" id="telefono" placeholder="45 273 6573">
+            </div>
+        </div>
+
+        <div class="fila">
+            <div class="campo flex-3">
+                <label for="domicilio">DOMICILIO / CALLE:<span class="req">*</span></label>
+                <input type="text" id="domicilio">
+            </div>
+            <div class="campo flex-1">
+                <label for="numero">Nº:<span class="req">*</span></label>
+                <input type="text" id="numero">
+            </div>
+            <div class="campo flex-1">
+                <label for="depto">DEPTO:</label>
+                <input type="text" id="depto">
+            </div>
+            <div class="campo flex-1">
+                <label for="block">BLOCK:</label>
+                <input type="text" id="block">
+            </div>
+        </div>
+
+        <div class="fila">
+            <div class="campo flex-1">
+                <label for="comuna">COMUNA:<span class="req">*</span></label>
+                <select id="comuna">
+                    <option value="" disabled selected>Seleccione</option>
+                    <option value="Temuco">Temuco</option>
+                    <option value="Padre Las Casas">Padre Las Casas</option>
+                    <option value="Labranza">Labranza</option>
+                    <option value="Villarrica">Villarrica</option>
+                    <option value="Pucón">Pucón</option>
+                    <option value="Nueva Imperial">Nueva Imperial</option>
+                    <option value="Carahue">Carahue</option>
+                    <option value="Freire">Freire</option>
+                    <option value="Pitrufquén">Pitrufquén</option>
+                    <option value="Gorbea">Gorbea</option>
+                    <option value="Loncoche">Loncoche</option>
+                    <option value="Lautaro">Lautaro</option>
+                    <option value="Victoria">Victoria</option>
+                    <option value="Angol">Angol</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+            <div class="campo flex-1">
+                <label for="ciudad">CIUDAD:</label>
+                <select id="ciudad">
+                    <option value="" disabled selected>Seleccione</option>
+                    <option value="Temuco">Temuco</option>
+                    <option value="Padre Las Casas">Padre Las Casas</option>
+                    <option value="Labranza">Labranza</option>
+                    <option value="Villarrica">Villarrica</option>
+                    <option value="Pucón">Pucón</option>
+                    <option value="Nueva Imperial">Nueva Imperial</option>
+                    <option value="Carahue">Carahue</option>
+                    <option value="Freire">Freire</option>
+                    <option value="Pitrufquén">Pitrufquén</option>
+                    <option value="Gorbea">Gorbea</option>
+                    <option value="Loncoche">Loncoche</option>
+                    <option value="Lautaro">Lautaro</option>
+                    <option value="Victoria">Victoria</option>
+                    <option value="Angol">Angol</option>
+                    <option value="Otro">Otro</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="franja-oscura">DATOS DE LA SOLICITUD Y ARTEFACTO</div>
+
+        <div class="fila">
+            <div class="campo flex-2">
+                <label for="producto">TIPO DE ARTEFACTO:<span class="req">*</span></label>
+                <select id="producto" class="buscador-artefacto" style="width: 100%;">
+                    <option value="" disabled selected>Seleccione</option>
+                    <option value="LAVADORA">LAVADORA</option>
+                    <option value="SECADORA">SECADORA</option>
+                    <option value="COCINA">COCINA</option>
+                    <option value="LAVADORA/SECADORA">LAVADORA/SECADORA</option>
+                    <option value="CAFETERA">CAFETERA</option>
+                    <option value="HORNO EMPOTRADO">HORNO EMPOTRADO</option>
+                    <option value="HORNO ELECTRICO">HORNO ELECTRICO</option>
+                    <option value="LICUADORA">LICUADORA</option>
+                    <option value="CALEFONT">CALEFONT</option>
+                    <option value="ESTUFA A GAS">ESTUFA A GAS</option>
+                    <option value="ESTUFA A MECHA">ESTUFA A MECHA</option>
+                    <option value="CALEFACTOR">CALEFACTOR</option>
+                    <option value="ESTUFA FAN HEATHER">ESTUFA FAN HEATHER</option>
+                </select>
+            </div>
+            <div class="campo flex-2">
+                <label for="nombre_artefacto">MARCA / MODELO:</label>
+                <input type="text" id="nombre_artefacto" placeholder="Ej: Mademsa Efficace">
+            </div>
+            <div class="campo flex-1">
+                <label for="numero_serie">Nº DE SERIE:<span class="req">*</span></label>
+                <input type="text" id="numero_serie">
+            </div>
+            <div class="campo flex-1">
+                <label for="boleta_numero">BOLETA:</label>
+                <input type="text" id="boleta_numero" placeholder="Ej: 12345">
+            </div>
+        </div>
+
+        <div class="fila">
+            <div class="campo flex-full">
+                <label for="reclamo_cliente">FALLA DECLARADA / RECLAMO DEL CLIENTE:<span class="req">*</span></label>
+                <textarea id="reclamo_cliente" placeholder="Describa el problema reportado por el cliente..."></textarea>
+            </div>
+        </div>
+
+        <div class="solo-impresion">
+            <div class="terminos-legales">
+                <p><b>CONDICIONES DEL SERVICIO:</b></p>
+                <ol>
+                    <li>Todo presupuesto tiene una validez de 30 días hábiles.</li>
+                    <li>Transcurridos 60 días desde la notificación del presupuesto o reparación, los artefactos no retirados se considerarán abandonados.</li>
+                    <li>La garantía cubre únicamente la reparación efectuada y los repuestos reemplazados por un periodo de 90 días.</li>
+                </ol>
+            </div>
+            <div class="pie-firmas">
+                <div class="firma-caja">FIRMA CLIENTE</div>
+                <div class="firma-caja">RECEPCION TALLER</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VENTANA MODAL PARA GUARDAR E IMPRIMIR -->
+    <div id="modal_resumen" class="modal-overlay">
+        <div class="modal-content">
+            <h2>Resumen de la Orden</h2>
+            
+            <div id="contenido_resumen">
+                <!-- Aquí se inyectarán los datos desde JavaScript -->
+            </div>
+            
+            <div class="modal-botones">
+                <button id="btn_cerrar_modal" style="background: #6c757d; border: none; padding: 10px 20px; border-radius: 5px; color: white; font-weight: bold; cursor: pointer;">❌ Volver</button>
+                <button id="btn_confirmar_guardar" style="background: #28a745; border: none; padding: 10px 20px; border-radius: 5px; color: white; font-weight: bold; cursor: pointer;">💾 Confirmar y Guardar</button>
+                <button id="btn_imprimir_modal" style="background: #007bff; display: none; border: none; padding: 10px 20px; border-radius: 5px; color: white; font-weight: bold; cursor: pointer;">🖨️ Imprimir Hoja</button>
+                <button id="btn_pdf_modal" style="background: #dc3545; display: none; border: none; padding: 10px 20px; border-radius: 5px; color: white; font-weight: bold; cursor: pointer;">📄 Generar PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vinculación del JavaScript -->
+    <script src="static/main_orden.js"></script>
+</body>
+</html>

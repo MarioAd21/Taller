@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Trabajo - Central Repuestos Villalobos SpA</title>
+    <style>
+        :root {
+            --primary-color: #1b365d;   
+            --secondary-color: #27ae60; 
+            --accent-color: #2980b9;    
+            --warning-color: #e67e22;   
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-main: #2c3e50;
+            --text-muted: #4b6584;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Barra Superior */
+        header {
+            background: linear-gradient(135deg, #1b365d, #0f223d);
+            color: white;
+            padding: 18px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        .header-title h1 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .header-title p {
+            font-size: 0.9rem;
+            color: #bdc3c7;
+            margin-top: 3px;
+        }
+
+        .header-info {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .header-badge {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #ffffff;
+        }
+
+        /* Contenedor Principal */
+        .main-container {
+            width: 100%;
+            max-width: 950px;
+            margin: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            flex: 1;
+            justify-content: center;
+        }
+
+        .row-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        /* Tarjetas */
+        .card {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.04);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 18px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            height: 100%;
+            width: 8px;
+        }
+
+        .card-primary::before { background-color: var(--secondary-color); }
+        .card-search::before { background-color: var(--accent-color); }
+        .card-parts::before { background-color: var(--warning-color); }
+
+        /* Títulos y textos centrales más grandes */
+        .card-content h2 {
+            font-size: 1.6rem;
+            color: var(--text-main);
+            font-weight: 700;
+        }
+
+        .card-content p {
+            font-size: 1.15rem;
+            color: var(--text-muted);
+            margin-top: 6px;
+            line-height: 1.4;
+        }
+
+        /* Botones ajustados */
+        button {
+            width: 100%;
+            padding: 15px;
+            font-size: 1.15rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            border: none;
+            transition: background-color 0.2s, filter 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            color: #ffffff;
+        }
+
+        button:hover {
+            filter: brightness(1.1);
+        }
+
+        .btn-primary { background-color: var(--secondary-color); }
+        .btn-search { background-color: var(--accent-color); }
+        .btn-parts { background-color: var(--warning-color); }
+
+        /* Pie de página */
+        footer {
+            text-align: center;
+            padding: 15px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            border-top: 1px solid #e2e8f0;
+            background: #ffffff;
+        }
+
+        @media (max-width: 768px) {
+            body {
+                overflow: auto;
+                height: auto;
+            }
+            header {
+                flex-direction: column;
+                gap: 12px;
+                text-align: center;
+            }
+            .header-info {
+                flex-direction: column;
+                gap: 6px;
+            }
+            .row-grid {
+                grid-template-columns: 1fr;
+            }
+            .main-container {
+                margin: 20px auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BARRA SUPERIOR -->
+    <header>
+        <div class="header-title">
+            <h1>Central Repuestos Villalobos SpA</h1>
+            <p>Sistema de Gestión de Órdenes y Taller</p>
+        </div>
+        <div class="header-info">
+            <div class="header-badge" id="contador-ordenes">
+                📊 Órdenes: 0
+            </div>
+            <div class="header-badge" id="fecha-actual">
+                📅 Cargando...
+            </div>
+        </div>
+    </header>
+
+    <!-- MENÚ PRINCIPAL -->
+    <div class="main-container">
+        
+        <!-- Opción Principal Arriba: Nueva Orden -->
+        <div class="card card-primary">
+            <div class="card-content">
+                <h2>Nueva Orden de Reparación</h2>
+                <p>Crear un nuevo presupuesto, contrato de servicio y recepción de artefacto.</p>
+            </div>
+            <button class="btn-primary" onclick="location.href='orden.html'">
+                ⚡ Generar Nueva OT
+            </button>
+        </div>
+
+        <!-- Fila Inferior: Buscador y Repuestos Lado a Lado -->
+        <div class="row-grid">
+            <!-- Opción 2: Buscador General -->
+            <div class="card card-search">
+                <div class="card-content">
+                    <h2>Buscador de Órdenes</h2>
+                    <p>Consultar historial por número de orden, RUT, cliente o fecha.</p>
+                </div>
+                <button class="btn-search" onclick="location.href='buscador.html'">
+                    🔍 Ir al Buscador
+                </button>
+            </div>
+
+            <!-- Opción 3: Catálogo de Repuestos -->
+            <div class="card card-parts">
+                <div class="card-content">
+                    <h2>Catálogo de Repuestos</h2>
+                    <p>Administrar inventario, códigos SKU y compatibilidad de marcas.</p>
+                </div>
+                <button class="btn-parts" onclick="location.href='repuestos.html'">
+                    📦 Gestionar Repuestos
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- PIE DE PÁGINA -->
+    <footer>
+        Central Repuestos Villalobos SpA &copy; 2026 | Servicio Técnico y Línea Blanca - Temuco
+    </footer>
+
+    <!-- SCRIPT DE FECHA Y CONTADOR REAL -->
+    <script>
+        const opciones = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        const fechaHoy = new Date().toLocaleDateString('es-CL', opciones);
+        const fechaFormateada = fechaHoy.charAt(0).toUpperCase() + fechaHoy.slice(1);
+        document.getElementById('fecha-actual').innerHTML = `📅 ${fechaFormateada}`;
+
+        function actualizarContadorReal() {
+            let ordenesGuardadas = JSON.parse(localStorage.getItem('lista_ordenes')) || [];
+            let total = ordenesGuardadas.length;
+            document.getElementById('contador-ordenes').innerHTML = `📊 Órdenes Ingresadas: <strong>${total}</strong>`;
+        }
+
+        actualizarContadorReal();
+    </script>
+
+</body>
+</html>

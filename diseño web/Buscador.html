@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscador Avanzado - Central Repuestos Villalobos</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #2c3e50 0%, #4ca1af 100%);
+            color: #1f2937;
+            margin: 0;
+            padding: 30px 20px;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+
+        button { padding: 12px 20px; font-size: 15px; font-weight: bold; color: white; border: none; border-radius: 6px; cursor: pointer; transition: transform 0.2s; }
+        button:hover { transform: scale(1.03); }
+        .btn-oculto { display: none !important; }
+        
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        /* Tarjetas (Cards) */
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1);
+            margin-bottom: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Cabecera interna del buscador con el botón y el título alineados */
+        .search-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #e5e7eb;
+            flex-wrap: wrap;
+        }
+
+        .search-header h1 {
+            color: #111827;
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin: 0;
+        }
+
+        /* Botón Volver dentro de la esquina superior izquierda del cuadro */
+        .btn-volver {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f3f4f6;
+            color: #374151;
+            border: 1px solid #d1d5db;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-volver:hover {
+            background: #e5e7eb;
+            color: #111827;
+            border-color: #9ca3af;
+        }
+
+        .card h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            font-size: 1.25rem;
+            color: #374151;
+        }
+
+        /* Cuadrícula de Búsqueda */
+        .search-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) 140px;
+            gap: 20px;
+            align-items: flex-end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            font-size: 13px;
+            margin-bottom: 8px;
+            color: #4b5563;
+        }
+
+        .form-group input {
+            padding: 12px 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #1f2937;
+            transition: all 0.3s ease;
+            outline: none;
+        }
+
+        .form-group input:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+
+        /* Botón Buscar */
+        .btn-buscar {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 13px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: background 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-buscar:hover {
+            background: #1d4ed8;
+        }
+
+        /* Tabla de Resultados */
+        .table-container {
+            overflow-x: auto;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            text-align: left;
+        }
+
+        th, td {
+            padding: 14px 16px;
+            font-size: 14px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        th {
+            background-color: #f9fafb;
+            color: #6b7280;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 0.05em;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover {
+            background-color: #f3f4f6;
+        }
+
+        /* Etiquetas (Badges) */
+        .badge {
+            background: #eff6ff;
+            color: #1d4ed8;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 13px;
+            border: 1px solid #bfdbfe;
+            display: inline-block;
+        }
+
+        /* Botón de acción en la tabla */
+        .btn-detalle {
+            padding: 8px 12px;
+            background: #ffffff;
+            color: #374151;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-detalle:hover {
+            background: #f3f4f6;
+            color: #111827;
+            border-color: #9ca3af;
+        }
+        
+        @media (max-width: 768px) {
+            .search-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+   <button id="ver" style="position: absolute; top: 20px; left: 20px; background: #343a40; z-index: 100;" onclick="window.history.back();">⬅️ Volver</button>
+
+
+<div class="container">
+    <!-- Filtros de Búsqueda (Tarjeta Principal con Fondo Degradado Aplicado) -->
+    <div class="card">
+        <div class="search-header">
+            <!-- Botón Volver ubicado en la esquina superior izquierda del cuadro -->
+                <svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16">
+                  <path fill-rule="evenodd" d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8z"/>
+                </svg>
+            <h1>🔍 Buscador General de Órdenes</h1>
+        </div>
+        
+        <div class="search-grid">
+            <div class="form-group">
+                <label for="filtro_orden">N° de Orden:</label>
+                <input type="number" id="filtro_orden" placeholder="Ej: 6282">
+            </div>
+            <div class="form-group">
+                <label for="filtro_rut">RUT Cliente:</label>
+                <input type="text" id="filtro_rut" placeholder="Ej: 12.345.678-9">
+            </div>
+            <div class="form-group">
+                <label for="filtro_nombre">Nombre Cliente:</label>
+                <input type="text" id="filtro_nombre" placeholder="Ej: Juan Pérez">
+            </div>
+            <div class="form-group">
+                <label for="filtro_fecha">Fecha Recepción:</label>
+                <input type="date" id="filtro_fecha">
+            </div>
+            <div>
+                <button class="btn-buscar" style="width: 100%;" onclick="realizarBusqueda()">
+                    🔍 Buscar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resultados -->
+    <div class="card">
+        <h3>Resultados de Búsqueda</h3>
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>N° Orden</th>
+                        <th>Fecha</th>
+                        <th>RUT Cliente</th>
+                        <th>Nombre Cliente</th>
+                        <th>Artefacto / Marca</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla_resultados">
+                    <tr>
+                        <td colspan="6" style="text-align: center; color: #6b7280; padding: 30px;">
+                            Ingrese un criterio de búsqueda o haga clic en buscar para ver las órdenes.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    function realizarBusqueda() {
+        const nOrden = document.getElementById('filtro_orden').value.trim();
+        const rut = document.getElementById('filtro_rut').value.trim().toLowerCase();
+        const nombre = document.getElementById('filtro_nombre').value.trim().toLowerCase();
+        const fecha = document.getElementById('filtro_fecha').value;
+
+        const resultadosEjemplo = [
+            { id: "6282", fecha: "2026-04-12", rut: "12.345.678-9", nombre: "Juan Pérez", artefacto: "Lavadora Mademsa" },
+            { id: "6283", fecha: "2026-04-14", rut: "9.876.543-2", nombre: "María González", artefacto: "Secadora Fensa" }
+        ];
+
+        const filtrados = resultadosEjemplo.filter(item => {
+            let coincide = true;
+            if (nOrden && !item.id.includes(nOrden)) coincide = false;
+            if (rut && !item.rut.toLowerCase().includes(rut)) coincide = false;
+            if (nombre && !item.nombre.toLowerCase().includes(nombre)) coincide = false;
+            if (fecha && item.fecha !== fecha) coincide = false;
+            return coincide;
+        });
+
+        const tbody = document.getElementById('tabla_resultados');
+        
+        if (filtrados.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #ef4444; font-weight: 500; padding: 30px;">No se encontraron registros con los filtros indicados.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = filtrados.map(r => `
+            <tr>
+                <td><span class="badge">#${r.id}</span></td>
+                <td>${r.fecha}</td>
+                <td>${r.rut}</td>
+                <td>${r.nombre}</td>
+                <td>${r.artefacto}</td>
+                <td>
+                    <button class="btn-detalle" onclick="alert('Abriendo orden #${r.id}')">Ver Detalle</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+</script>
+
+</body>
+</html>

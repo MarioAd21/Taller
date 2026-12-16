@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Catálogo de Repuestos - Taller</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f6f9; margin: 20px; }
+        .container { max-width: 1200px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        
+        /* Layout del Formulario */
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+        .form-group input, .form-group select, .form-group textarea { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        .form-full { grid-column: 1 / -1; }
+        .btn { background: #27ae60; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        .btn:hover { background: #219150; }
+
+        /* Controles de búsqueda */
+        .search-bar { display: flex; gap: 10px; margin-bottom: 20px; }
+        .search-bar input, .search-bar select { padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        .search-bar input { flex: 1; }
+
+        /* Grid de tarjetas de repuestos */
+        .repuestos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+        .repuesto-card { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: flex; flex-direction: column; }
+        .repuesto-img { width: 100%; height: 180px; object-fit: cover; background: #eee; }
+        .repuesto-body { padding: 15px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+        .tag { display: inline-block; background: #3498db; color: white; padding: 3px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; margin-bottom: 8px; }
+        .price { font-size: 18px; color: #2c3e50; font-weight: bold; margin: 8px 0; }
+        .specs { font-size: 13px; color: #555; background: #f8f9fa; padding: 8px; border-radius: 4px; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- FORMULARIO PARA REGISTRAR NUEVO REPUESTO -->
+    <div class="card">
+        <h2>📦 Registrar Nuevo Repuesto</h2>
+        <form id="formRepuesto" enctype="multipart/form-data">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Código / SKU *</label>
+                    <input type="text" name="codigo" required placeholder="Ej: REP-LAV-001">
+                </div>
+                <div class="form-group">
+                    <label>Nombre Repuesto *</label>
+                    <input type="text" name="nombre" required placeholder="Ej: Amortiguador 20.5cm">
+                </div>
+                <div class="form-group">
+                    <label>Categoría *</label>
+                    <select name="categoria" required>
+                        <option value="">Seleccionar...</option>
+                        <option value="Lavadora">Lavadora</option>
+                        <option value="Refrigerador">Refrigerador</option>
+                        <option value="Calefón">Calefón</option>
+                        <option value="Cocina">Cocina</option>
+                        <option value="Licuadora">Licuadora</option>
+                        <option value="General">General / Otros</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Precio / Valor ($)</label>
+                    <input type="number" name="precio" step="0.01" placeholder="Ej: 15000">
+                </div>
+                <div class="form-group">
+                    <label>Dimensiones / Medidas</label>
+                    <input type="text" name="dimensiones" placeholder="Ej: Largo: 60cm, Diám: 12mm">
+                </div>
+                <div class="form-group">
+                    <label>Imagen del Repuesto</label>
+                    <input type="file" name="imagen" accept="image/*">
+                </div>
+                <div class="form-group form-full">
+                    <label>Compatibilidad (Modelos / Marcas)</label>
+                    <input type="text" name="compatibilidad" placeholder="Ej: Samsung WA22J8700, LG TurboDrum, etc.">
+                </div>
+                <div class="form-group form-full">
+                    <label>Descripción / Detalles Técnicos</label>
+                    <textarea name="descripcion" rows="2" placeholder="Especificaciones adicionales..."></textarea>
+                </div>
+            </div>
+            <button type="submit" class="btn">Guardar Repuesto</button>
+        </form>
+    </div>
+
+    <!-- CATÁLOGO Y BUSCADOR -->
+    <div class="card">
+        <h2>🔍 Catálogo de Repuestos</h2>
+        <div class="search-bar">
+            <input type="text" id="buscar" placeholder="🔍 Buscar por nombre, código o modelo compatible..." onkeyup="filtrar()">
+            <select id="filtroCategoria" onchange="filtrar()">
+                <option value="">Todas las Categorías</option>
+                <option value="Lavadora">Lavadora</option>
+                <option value="Refrigerador">Refrigerador</option>
+                <option value="Calefón">Calefón</option>
+                <option value="Cocina">Cocina</option>
+                <option value="Licuadora">Licuadora</option>
+                <option value="General">General</option>
+            </select>
+        </div>
+
+        <div class="repuestos-grid" id="catalogo"></div>
+    </div>
+
+</div>
+
+<script>
+    let datosRepuestos = [];
+
+    async function cargarRepuestos() {
+        const res = await fetch('/api/repuestos');
+        datosRepuestos = await res.json();
+        render(datosRepuestos);
+    }
+
+    function render(lista) {
+        const contenedor = document.getElementById('catalogo');
+        if (lista.length === 0) {
+            contenedor.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #777;">No hay repuestos registrados.</p>';
+            return;
+        }
+
+        contenedor.innerHTML = lista.map(r => `
+            <div class="repuesto-card">
+                <img src="${r.imagen || 'https://via.placeholder.com/300x180?text=Sin+Foto'}" class="repuesto-img" alt="${r.nombre}">
+                <div class="repuesto-body">
+                    <div>
+                        <span class="tag">${r.categoria}</span>
+                        <h3 style="margin: 5px 0;">${r.nombre}</h3>
+                        <small style="color:#777">Cód: <strong>${r.codigo}</strong></small>
+                        <div class="price">$${Number(r.precio).toLocaleString('es-CL')}</div>
+                        <p style="font-size: 13px; color: #444; margin: 5px 0;">${r.descripcion || 'Sin descripción'}</p>
+                    </div>
+                    <div class="specs">
+                        <strong>📏 Dimensiones:</strong> ${r.dimensiones || 'N/A'}<br>
+                        <strong>🧩 Compatible con:</strong> ${r.compatibilidad || 'N/A'}
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function filtrar() {
+        const query = document.getElementById('buscar').value.toLowerCase();
+        const cat = document.getElementById('filtroCategoria').value;
+
+        const filtrados = datosRepuestos.filter(r => {
+            const coincideTexto = r.nombre.toLowerCase().includes(query) || 
+                                  r.codigo.toLowerCase().includes(query) || 
+                                  (r.compatibilidad || '').toLowerCase().includes(query);
+            const coincideCat = cat === '' || r.categoria === cat;
+            return coincideTexto && coincideCat;
+        });
+
+        render(filtrados);
+    }
+
+    // Enviar formulario por AJAX
+    document.getElementById('formRepuesto').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+
+        const res = await fetch('/api/repuestos', {
+            method: 'POST',
+            body: formData
+        });
+
+        if (res.ok) {
+            alert('Repuesto agregado exitosamente');
+            e.target.reset();
+            cargarRepuestos();
+        } else {
+            const err = await res.json();
+            alert('Error: ' + err.message);
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', cargarRepuestos);
+</script>
+</body>
+</html>
