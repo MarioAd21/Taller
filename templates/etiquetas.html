@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Etiquetas {{ r.codigo }}{% endblock %}
+{% block contenido %}
+<div class="no-imprimir">
+    <p><a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}">← Volver al repuesto</a></p>
+    <form class="buscador">
+        <label>Cuántas etiquetas <input type="number" name="cantidad" min="1" max="200" value="{{ cantidad }}"></label>
+        <button class="boton">Cambiar</button>
+        <button type="button" class="boton verde" onclick="window.print()">Imprimir</button>
+    </form>
+    <p class="aviso">Al imprimir, deje la escala en 100 % para que las barras se lean bien.</p>
+</div>
+<div class="etiquetas">
+    {% for _ in range(cantidad) %}
+    <div class="etiqueta">
+        <div class="nombre">{{ r.nombre }}</div>
+        <svg viewBox="0 0 {{ ancho }} 40" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="{{ r.codigo }}">
+            {% for x, w in trazos %}<rect x="{{ x }}" y="0" width="{{ w }}" height="40"/>{% endfor %}
+        </svg>
+        <div>{{ r.codigo }}</div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

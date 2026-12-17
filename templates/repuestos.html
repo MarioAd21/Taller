@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block titulo %}{{ 'Por pedir' if por_pedir else 'Repuestos' }}{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+    <h1>{{ 'Repuestos por pedir' if por_pedir else 'Inventario de repuestos' }}</h1>
+
+    <div class="no-imprimir">
+        <form class="buscador">
+            <label>Buscar <input type="text" name="q" value="{{ q }}" placeholder="Nombre, código o modelo" autofocus></label>
+            <label>Categoría
+                <select name="categoria">
+                    <option value="">Todas</option>
+                    {% for c in opciones.CATEGORIAS %}<option {% if c == categoria %}selected{% endif %}>{{ c }}</option>{% endfor %}
+                </select>
+            </label>
+            {% if por_pedir %}<input type="hidden" name="por_pedir" value="1">{% endif %}
+            <button class="boton">Buscar</button>
+            <a href="{{ url_for('nuevo_repuesto') }}" class="boton verde">+ Nuevo repuesto</a>
+            <a href="{{ url_for('escanear') }}" class="boton">Escanear</a>
+        </form>
+        <p>
+            {% if por_pedir %}
+                <a href="{{ url_for('repuestos') }}">Ver todo el inventario</a> ·
+                <button class="boton" onclick="window.print()">Imprimir lista</button>
+            {% else %}
+                <a href="{{ url_for('repuestos', por_pedir=1) }}">Ver lo que hay que pedir ({{ faltan }})</a>
+                {% if comprometidos %} · <b class="req">{{ comprometidos|length }} repuesto(s) faltan para órdenes aprobadas</b>{% endif %}
+            {% endif %}
+        </p>
+    </div>
+
+    {% if por_pedir and comprometidos %}
+    <h2 class="req">Faltan para órdenes aprobadas</h2>
+    <table class="listado">
+        <tr><th>Código</th><th>Nombre</th><th>Se necesitan</th><th>Hay</th><th>Órdenes</th></tr>
+        {% for r in comprometidos %}
+        <tr><td><a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}">{{ r.codigo }}</a></td>
+            <td>{{ r.nombre }}</td><td>{{ r.necesarios }}</td><td>{{ r.cantidad }}</td><td>{{ r.ordenes }}</td></tr>
+        {% endfor %}
+    </table>
+    <h2>Bajo el stock mínimo</h2>
+    {% endif %}
+
+    {% if repuestos %}
+    <table class="listado">
+        <thead>
+            <tr><th></th><th>Código</th><th>Nombre</th><th>Categoría</th><th>Ubicación</th><th>Precio</th><th>Quedan</th><th>Mínimo</th></tr>
+        </thead>
+        <tbody>
+        {% for r in repuestos %}
+            <tr {% if r.cantidad <= r.minimo %}class="falta"{% endif %}>
+                <td>{% if r.imagen %}<img class="mini" src="{{ url_for('imagen_repuesto', nombre=r.imagen) }}" alt="">{% endif %}</td>
+                <td><a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}">{{ r.codigo }}</a></td>
+                <td>{{ r.nombre }}{% if r.compatibilidad %}<br><small>{{ r.compatibilidad }}</small>{% endif %}</td>
+                <td>{{ r.categoria }}</td>
+                <td>{{ r.ubicacion }}</td>
+                <td>${{ r.precio | miles }}</td>
+                <td><b>{{ r.cantidad }}</b></td>
+                <td>{{ r.minimo }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% elif q or categoria %}
+        <p class="aviso">No se encontraron repuestos con esos datos.</p>
+    {% elif por_pedir %}
+        <p class="aviso ok">No hay nada que pedir.</p>
+    {% else %}
+        <p>El inventario está vacío. Pulse <b>+ Nuevo repuesto</b> para agregar el primero.</p>
+    {% endif %}
+</section>
+{% endblock %}

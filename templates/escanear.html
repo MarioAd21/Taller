@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Escanear{% endblock %}
+{% block contenido %}
+<p><a href="{{ url_for('repuestos') }}">← Volver al inventario</a></p>
+<form method="post" class="tarjeta taller">
+    <h2>Escanear con pistola</h2>
+    <div class="rejilla">
+        <label>Al escanear
+            <select name="modo" id="modo">
+                <option value="Ver" {% if modo == "Ver" %}selected{% endif %}>Ver el repuesto</option>
+                <option value="Entrada" {% if modo == "Entrada" %}selected{% endif %}>Sumar 1 (llegó)</option>
+                <option value="Salida" {% if modo == "Salida" %}selected{% endif %}>Restar 1 (salió)</option>
+            </select>
+        </label>
+        <label>Código <input type="text" name="codigo" id="codigo" required autofocus autocomplete="off"></label>
+    </div>
+    {% if leido %}<p class="aviso ok"><b>{{ leido.nombre }}</b> ({{ leido.codigo }}): quedan <b>{{ leido.cantidad }}</b></p>{% endif %}
+    {% if error %}<p class="aviso error">{{ error }}</p>{% endif %}
+    {% if desconocido %}
+    <p class="aviso error">No hay ningún repuesto con el código <b>{{ desconocido }}</b>.
+        <a href="{{ url_for('nuevo_repuesto', codigo=desconocido) }}">Crearlo</a></p>
+    {% endif %}
+</form>
+<script>
+    document.getElementById('modo').addEventListener('change', () => document.getElementById('codigo').focus());
+</script>
+{% endblock %}

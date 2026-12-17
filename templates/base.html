@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block titulo %}Taller{% endblock %} - Central Repuestos Villalobos</title>
+    <link rel="icon" href="{{ url_for('static', filename='logo_central.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='taller.css') }}">
+</head>
+<body>
+    <header class="barra no-imprimir">
+        <a href="{{ url_for('panel') }}" class="marca"><img src="{{ url_for('static', filename='logo_central.svg') }}" alt="Central Repuestos"></a>
+        <nav>
+            <a href="{{ url_for('panel') }}">Órdenes</a>
+            <a href="{{ url_for('repuestos') }}">Repuestos</a>
+            <a href="{{ url_for('nueva_orden') }}" class="boton verde">+ Nueva orden</a>
+        </nav>
+    </header>
+    <main>
+        {% block contenido %}{% endblock %}
+    </main>
+    <script src="{{ url_for('static', filename='ajuste.js') }}"></script>
+</body>
+</html>

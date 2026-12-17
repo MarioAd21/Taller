@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+<section class="portada">
+    <img src="{{ url_for('static', filename='logo_central.svg') }}" alt="Central Repuestos">
+    <div>
+        <strong>REPUESTOS ORIGINALES</strong>
+        <span>Repuestos de línea blanca y servicio técnico</span>
+    </div>
+</section>
+
+<div class="resumen">
+    <a href="{{ url_for('panel', en_taller=1) }}"><b>{{ resumen.en_taller }}</b> órdenes en el taller</a>
+    <a href="{{ url_for('repuestos', por_pedir=1) }}"><b>{{ resumen.por_pedir }}</b> repuestos por pedir</a>
+</div>
+
+<div class="contadores">
+    {% for estado in opciones.ESTADOS %}
+    {% set texto, color = opciones.CONTADORES[estado] %}
+    <a href="{{ url_for('panel', estado=estado) }}" class="{{ color }} {% if filtros.estado == estado %}activo{% endif %}">
+        <b>{{ resumen.estados.get(estado, 0) }}</b><span>{{ texto }}</span>
+    </a>
+    {% endfor %}
+</div>
+
+<section class="tarjeta">
+    <h1>Órdenes de trabajo <small>({{ total }} ingresadas)</small></h1>
+
+    <form class="buscador">
+        <label>Nº orden <input type="number" name="numero" min="1" value="{{ filtros.numero }}"></label>
+        <label>RUT <input type="text" name="rut" value="{{ filtros.rut }}"></label>
+        <label>Nombre <input type="text" name="nombre" value="{{ filtros.nombre }}"></label>
+        <label>Fecha <input type="date" name="fecha" value="{{ filtros.fecha }}"></label>
+        <label>Estado
+            <select name="estado">
+                <option value="">Todos</option>
+                {% for e in opciones.ESTADOS %}<option {% if e == filtros.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}
+            </select>
+        </label>
+        <button class="boton">Buscar</button>
+        {% if filtrando %}<a href="{{ url_for('panel') }}">Ver todas</a>{% endif %}
+    </form>
+
+    {% if ordenes %}
+    <table class="listado">
+        <thead>
+            <tr><th>Nº</th><th>Fecha</th><th>Cliente</th><th>Celular</th><th>Artefacto</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+        {% for o in ordenes %}
+            <tr>
+                <td><a href="{{ url_for('ver_orden', numero=o.numero_orden) }}">{{ '%05d' % o.numero_orden }}</a></td>
+                <td>{{ o.fecha | fecha_cl }}</td>
+                <td>{{ o.nombre }}</td>
+                <td>{{ o.celular }}</td>
+                <td>{{ o.producto }} {{ o.marca_modelo }}</td>
+                <td><span class="chip {{ opciones.CONTADORES.get(o.estado, ('', 'celeste'))[1] }}">{{ o.estado }}</span></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% elif filtrando %}
+        <p class="aviso">No se encontraron órdenes con esos datos.</p>
+    {% else %}
+        <p>Todavía no hay órdenes. Pulse <b>+ Nueva orden</b> para ingresar la primera.</p>
+    {% endif %}
+</section>
+{% endblock %}

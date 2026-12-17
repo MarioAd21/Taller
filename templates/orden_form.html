@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block titulo %}Nueva orden{% endblock %}
+{% block contenido %}
+<form method="post" id="form_orden">
+    <div class="acciones no-imprimir">
+        <p>Escriba sobre la ficha. Las casillas amarillas son obligatorias
+           </p>
+        <button class="boton verde grande" id="btn_guardar">Guardar orden</button>
+    </div>
+
+    {% if errores %}
+    <div class="aviso error">
+        <b>La orden no se guardó:</b>
+        <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <p class="aviso" id="aviso_cliente" hidden></p>
+
+    {% set editar = true %}
+    {% include "_papel.html" %}
+</form>
+<script src="{{ url_for('static', filename='orden.js') }}"></script>
+{% endblock %}

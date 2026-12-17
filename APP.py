@@ -1,103 +1,349 @@
-from flask import Flask, render_template, jsonify, request
-import sqlite3
+"""Sistema de ordenes de trabajo - Central Repuestos Villalobos."""
 import os
-import sys
+import socket
+import threading
+import unicodedata
+import webbrowser
+from datetime import date
+from pathlib import Path
 
-app = Flask(__name__)
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, url_for
 
-def init_db():
-    conn = sqlite3.connect('taller.db')
-    cursor = conn.cursor()
-    
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS Clientes (
-        rut TEXT PRIMARY KEY, nombre TEXT, domicilio TEXT, numero TEXT,
-        depto TEXT, block TEXT, villa TEXT, comuna TEXT, ciudad TEXT,
-        sector TEXT, celular TEXT, telefono TEXT, email TEXT
-    )''')
+import inventario
+import opciones
+import presupuesto
+import taller_db
 
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS Tecnicos (
-        id_tecnico TEXT PRIMARY KEY, nombre TEXT
-    )''')
+CARPETA = Path(__file__).resolve().parent
+PUERTO = 5000
 
-    cursor.execute('''
-    CREATE TABLE IF NOT EXISTS Ordenes_Reparacion (
-        numero_orden INTEGER PRIMARY KEY AUTOINCREMENT, rut_cliente TEXT, fecha_solicitud TEXT,
-        status TEXT, id_tecnico TEXT, boleta_factura TEXT, producto TEXT,
-        nombre_artefacto TEXT, numero_serie TEXT, reclamo_cliente TEXT,
-        diagnostico_tecnico TEXT, solucion TEXT, estado_artefacto TEXT,
-        subtotal REAL, abono REAL, total REAL,
-        FOREIGN KEY (rut_cliente) REFERENCES Clientes(rut)
-    )''')
+OBLIGATORIOS = {
+    "recepcionista": "Recibido por",
+    "fecha": "Fecha",
+    "nombre": "Nombre",
+    "celular": "Celular",
+    "domicilio": "Domicilio",
+    "numero": "Número",
+    "comuna": "Comuna",
+    "producto": "Tipo de artefacto",
+    "numero_serie": "Nº de serie",
+    "reclamo": "Falla declarada",
+    "valor_revision": "Abono (valor de la revisión)",
+}
 
-    cursor.execute("INSERT OR IGNORE INTO Tecnicos VALUES ('01', 'Nestor'), ('02', 'Edison')")
-    conn.commit()
-    conn.close()
 
-init_db()
+def formatear_rut(texto):
+    """Devuelve el RUT como 12.345.678-5, o None si no es valido."""
+    limpio = texto.replace(".", "").replace("-", "").replace(" ", "").upper()
+    cuerpo, dv = limpio[:-1], limpio[-1:]
+    if not (cuerpo.isascii() and cuerpo.isdigit() and 6 <= len(cuerpo) <= 8):
+        return None
+    suma = sum(int(n) * (2 + i % 6) for i, n in enumerate(reversed(cuerpo)))
+    esperado = {11: "0", 10: "K"}.get(11 - suma % 11, str(11 - suma % 11))
+    if dv != esperado:
+        return None
+    return f"{int(cuerpo):,}".replace(",", ".") + "-" + dv
 
-def get_db():
-    conn = sqlite3.connect('taller.db')
-    conn.row_factory = sqlite3.Row
-    return conn
 
-@app.route('/')
-def index():
-    return render_template('Index.html')
+def pesos(valor):
+    return "$" + f"{valor or 0:,}".replace(",", ".")
 
-@app.route('/api/cliente/<rut>')
-def get_cliente(rut):
-    db = get_db()
-    cliente = db.execute('SELECT * FROM Clientes WHERE rut = ?', (rut,)).fetchone()
-    if cliente:
-        return jsonify(dict(cliente))
-    return jsonify({"error": "No encontrado"}), 404
 
-@app.route('/api/guardar', methods=['POST'])
-def guardar():
-    data = request.json
-    db = get_db()
-    
-    # 1. Guarda o actualiza los datos del cliente
-    db.execute('''
-        INSERT INTO Clientes (rut, nombre, domicilio, numero, depto, block, comuna, ciudad, sector, celular, telefono)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(rut) DO UPDATE SET 
-        nombre=excluded.nombre, domicilio=excluded.domicilio, numero=excluded.numero,
-        depto=excluded.depto, block=excluded.block, comuna=excluded.comuna, 
-        ciudad=excluded.ciudad, sector=excluded.sector, celular=excluded.celular, telefono=excluded.telefono
-    ''', (
-        data.get('rut'), data.get('nombre'), data.get('domicilio'), data.get('numero'),
-        data.get('depto'), data.get('block'), data.get('comuna'), data.get('ciudad'),
-        data.get('sector'), data.get('celular'), data.get('telefono')
-    ))
-    
-    # 2. Inserta la orden de reparación y captura el ID generado automáticamente
-    cursor = db.execute('''
-        INSERT INTO Ordenes_Reparacion (rut_cliente, fecha_solicitud, producto, nombre_artefacto, numero_serie, reclamo_cliente)
-        VALUES (?, ?, ?, ?, ?, ?)
-    ''', (
-        data.get('rut'), data.get('fecha_solicitud'), data.get('producto'), 
-        data.get('nombre_artefacto'), data.get('numero_serie'), data.get('reclamo_cliente')
-    ))
-    
-    nuevo_numero_orden = cursor.lastrowid
-    db.commit()
-    
-    return jsonify({
-        "mensaje": "¡Orden y cliente guardados con éxito en la base de datos!",
-        "numero_orden": nuevo_numero_orden
-    })
+def miles(valor):
+    return pesos(valor)[1:]
 
-@app.route('/api/apagar', methods=['POST'])
-def apagar():
-    os._exit(0)
-    return jsonify({"mensaje": "Servidor apagado."})
 
-@app.route('/api/reiniciar', methods=['POST'])
-def reiniciar():
-    os.execv(sys.executable, [sys.executable] + sys.argv)
+def fecha_cl(texto):
+    try:
+        return date.fromisoformat(texto).strftime("%d/%m/%Y")
+    except (TypeError, ValueError):
+        return texto or ""
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+
+def sin_acentos(texto):
+    """Para buscar "maria" y encontrar "María"."""
+    partes = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in partes if not unicodedata.combining(c)).casefold()
+
+
+def solo_rut(texto):
+    return (texto or "").replace(".", "").replace("-", "").replace(" ", "").upper()
+
+
+def es_numero_orden(texto):
+    return texto.isascii() and texto.isdigit() and len(texto) <= 9
+
+
+def leer_formulario(form):
+    """Limpia y valida el formulario. Devuelve (datos, errores)."""
+    datos = {c: form.get(c, "").strip() for c in taller_db.CAMPOS_ORDEN}
+    errores = [f"Falta: {nombre}" for c, nombre in OBLIGATORIOS.items() if not datos[c]]
+
+    if datos["rut"]:
+        rut = formatear_rut(datos["rut"])
+        if rut:
+            datos["rut"] = rut
+        else:
+            errores.append("El RUT no es válido (revise el dígito verificador)")
+
+    if datos["fecha"]:
+        try:
+            date.fromisoformat(datos["fecha"])
+        except ValueError:
+            errores.append("La fecha no es válida")
+
+    valor = datos["valor_revision"].replace("$", "").replace(".", "")
+    if valor:
+        if valor.isascii() and valor.isdigit() and len(valor) <= 9:
+            datos["valor_revision"] = int(valor)
+        else:
+            errores.append("El valor de la revisión debe ser un número en pesos")
+
+    for campo, lista, nombre in (
+        ("recepcionista", opciones.RECEPCIONISTAS, "Recibido por"),
+        ("tecnico", opciones.TECNICOS, "Técnico"),
+        ("producto", opciones.PRODUCTOS, "Tipo de artefacto"),
+    ):
+        if datos[campo] and datos[campo] not in lista:
+            errores.append(f"{nombre}: opción desconocida")
+
+    return datos, errores
+
+
+def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
+    app = Flask(__name__)
+    app.jinja_env.globals["opciones"] = opciones
+    app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # fotos de repuestos
+    taller_db.crear(ruta_db)
+    app.add_template_filter(miles)
+    app.add_template_filter(fecha_cl)
+
+    def db():
+        if "db" not in g:
+            g.db = taller_db.conectar(ruta_db)
+            g.db.create_function("sin_acentos", 1, sin_acentos, deterministic=True)
+        return g.db
+
+    @app.teardown_appcontext
+    def cerrar(_error):
+        if "db" in g:
+            g.db.close()
+
+    def formulario(datos, errores=()):
+        return render_template("orden_form.html", datos=datos, errores=errores)
+
+    def resumen(conn):
+        por_estado = dict(
+            conn.execute("SELECT estado, COUNT(*) FROM ordenes GROUP BY estado").fetchall()
+        )
+        return {
+            "estados": por_estado,
+            # Un artefacto rechazado sigue en el taller hasta que se entrega.
+            "en_taller": sum(n for e, n in por_estado.items() if e != "Entregada"),
+            "por_pedir": conn.execute(
+                "SELECT COUNT(*) FROM repuestos WHERE cantidad <= minimo"
+            ).fetchone()[0],
+        }
+
+    @app.route("/")
+    def panel():
+        filtros = {
+            c: request.args.get(c, "").strip()
+            for c in ("numero", "rut", "nombre", "fecha", "estado")
+        }
+        numero = filtros["numero"]
+        condiciones, valores = [], []
+        if numero:
+            condiciones.append("numero_orden = ?")
+            valores.append(int(numero) if es_numero_orden(numero) else -1)
+        if filtros["rut"]:
+            condiciones.append("instr(solo_rut(rut), ?) > 0")
+            valores.append(solo_rut(filtros["rut"]))
+        if filtros["nombre"]:
+            condiciones.append("instr(sin_acentos(nombre), ?) > 0")
+            valores.append(sin_acentos(filtros["nombre"]))
+        for campo in ("fecha", "estado"):
+            if filtros[campo]:
+                condiciones.append(f"{campo} = ?")
+                valores.append(filtros[campo])
+
+        conn = db()
+        conn.create_function("solo_rut", 1, solo_rut, deterministic=True)
+        if "en_taller" in request.args:
+            condiciones.append("estado != 'Entregada'")
+        donde = "WHERE " + " AND ".join(condiciones) if condiciones else ""
+        ordenes = conn.execute(
+            f"SELECT * FROM ordenes {donde} ORDER BY numero_orden DESC LIMIT 100",
+            valores,
+        ).fetchall()
+
+        # Al buscar solo por numero se abre la ficha directamente.
+        if numero and len(ordenes) == 1 and not any(
+            v for c, v in filtros.items() if c != "numero"
+        ):
+            return redirect(url_for("ver_orden", numero=ordenes[0]["numero_orden"]))
+
+        total = conn.execute("SELECT COUNT(*) FROM ordenes").fetchone()[0]
+        return render_template(
+            "panel.html", ordenes=ordenes, total=total,
+            filtros=filtros, filtrando=bool(condiciones), resumen=resumen(conn),
+        )
+
+    @app.route("/orden/nueva", methods=["GET", "POST"])
+    def nueva_orden():
+        if request.method == "GET":
+            return formulario({"fecha": date.today().isoformat()})
+        datos, errores = leer_formulario(request.form)
+        if errores:
+            return formulario(datos, errores), 400
+        numero = taller_db.guardar_orden(db(), datos)
+        # Redirigir evita que recargar la pagina guarde la orden dos veces.
+        return redirect(url_for("ver_orden", numero=numero, nueva=1))
+
+    def buscar_orden(numero):
+        orden = db().execute(
+            "SELECT * FROM ordenes WHERE numero_orden = ?", (numero,)
+        ).fetchone()
+        if orden is None:
+            abort(404)
+        return dict(orden)
+
+    def hoja(datos, errores=()):
+        pasos = taller_db.historial(db(), datos["numero_orden"])
+        # La ficha tiene 4 renglones: la recepcion y los 3 cambios mas recientes.
+        if len(pasos) > 4:
+            pasos = [pasos[0], *pasos[-3:]]
+        filas = presupuesto.lineas(db(), datos["numero_orden"])
+        subtotal, total = presupuesto.totales(filas, datos["valor_revision"])
+        catalogo = db().execute(
+            "SELECT codigo, nombre, cantidad FROM repuestos ORDER BY nombre"
+        ).fetchall()
+        return render_template(
+            "orden_hoja.html", datos=datos, pasos=pasos, errores=errores,
+            lineas=filas, subtotal=subtotal, total=total, catalogo=catalogo,
+            usados=datos["estado"] in presupuesto.ESTADOS_USADOS,
+            nueva="nueva" in request.args, guardada="guardada" in request.args,
+        )
+
+    @app.route("/orden/<int:numero>")
+    def ver_orden(numero):
+        return hoja(buscar_orden(numero))
+
+    @app.route("/orden/<int:numero>/taller", methods=["POST"])
+    def guardar_taller(numero):
+        orden = buscar_orden(numero)
+        datos = {
+            c: request.form.get(c, "").strip() for c in taller_db.CAMPOS_TALLER
+        }
+        estado = request.form.get("estado", "")
+        version = request.form.get("version", "")
+
+        errores = []
+        if estado not in opciones.ESTADOS:
+            errores.append("Elija un estado de la lista")
+        if datos["tecnico"] and datos["tecnico"] not in opciones.TECNICOS:
+            errores.append("Técnico: opción desconocida")
+        if not errores:
+            try:
+                guardado = es_numero_orden(version) and taller_db.actualizar_taller(
+                    db(), numero, datos, estado, int(version), date.today().isoformat()
+                )
+            except presupuesto.ErrorPresupuesto as error:
+                errores.append(str(error))
+            else:
+                if not guardado:
+                    errores.append(
+                        "Otra persona cambió esta orden mientras usted la tenía abierta. "
+                        "Copie su texto, recargue la página y vuelva a guardar."
+                    )
+        if errores:
+            # Se conserva lo escrito para no perderlo.
+            return hoja({**orden, **datos, "estado": estado, "version": version}, errores), 400
+        return redirect(url_for("ver_orden", numero=numero, guardada=1))
+
+    def error_presupuesto(numero, mensaje):
+        return hoja({**buscar_orden(numero), "error_linea": mensaje}), 400
+
+    @app.route("/orden/<int:numero>/lineas", methods=["POST"])
+    def agregar_linea(numero):
+        buscar_orden(numero)
+        codigo = request.form.get("codigo", "").strip()
+        descripcion = request.form.get("descripcion", "").strip()
+        cantidad = inventario.numero(request.form.get("cantidad", ""))
+        valor = inventario.numero(request.form.get("valor", ""))
+        repuesto = None
+        if "codigo" in request.form:
+            repuesto = db().execute(
+                "SELECT * FROM repuestos WHERE codigo = ?", (codigo,)
+            ).fetchone()
+            if not repuesto:
+                return error_presupuesto(numero, f"No hay un repuesto con el código «{codigo}»")
+            descripcion, valor = repuesto["nombre"], repuesto["precio"]
+        if not cantidad or valor is None or not descripcion:
+            return error_presupuesto(numero, "Complete la descripción, la cantidad y el valor")
+        try:
+            presupuesto.agregar(
+                db(), numero, repuesto and repuesto["id"], descripcion[:60], cantidad, valor
+            )
+        except presupuesto.ErrorPresupuesto as error:
+            return error_presupuesto(numero, str(error))
+        return redirect(url_for("ver_orden", numero=numero, _anchor="presupuesto"))
+
+    @app.route("/orden/<int:numero>/lineas/<int:linea>/quitar", methods=["POST"])
+    def quitar_linea(numero, linea):
+        buscar_orden(numero)
+        try:
+            presupuesto.quitar(db(), numero, linea)
+        except presupuesto.ErrorPresupuesto as error:
+            return error_presupuesto(numero, str(error))
+        return redirect(url_for("ver_orden", numero=numero, _anchor="presupuesto"))
+
+    inventario.registrar(app, db, Path(ruta_db).parent / "imagenes", presupuesto.faltantes)
+
+    @app.errorhandler(413)
+    def archivo_grande(_error):
+        return "La imagen es muy grande (máximo 8 MB). Vuelva atrás y elija otra.", 413
+
+    @app.route("/api/cliente/<rut>")
+    def cliente(rut):
+        rut = formatear_rut(rut)
+        fila = rut and db().execute(
+            "SELECT * FROM clientes WHERE rut = ?", (rut,)
+        ).fetchone()
+        if not fila:
+            return jsonify(error="No encontrado"), 404
+        return jsonify(dict(fila))
+
+    return app
+
+
+def direccion_en_red():
+    """IP de este PC en la red del local, o None si no hay red."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("10.255.255.255", 1))  # no envia datos
+            return s.getsockname()[0]
+        except OSError:
+            return None
+
+
+if __name__ == "__main__":
+    from waitress import create_server
+
+    app = crear_app()
+    try:
+        servidor = create_server(app, host="0.0.0.0", port=PUERTO)
+    except OSError:
+        # Lo mas comun: el sistema ya esta abierto en otra ventana.
+        print(f"No se pudo usar el puerto {PUERTO}. ¿El sistema ya está abierto?")
+        webbrowser.open(f"http://127.0.0.1:{PUERTO}")
+        raise SystemExit(1)
+
+    ip = direccion_en_red()
+    print("Sistema del taller funcionando. NO CIERRE esta ventana.")
+    print(f"  En este PC:        http://127.0.0.1:{PUERTO}")
+    if ip:
+        print(f"  En los demás PC:   http://{ip}:{PUERTO}")
+    if not os.environ.get("TALLER_SIN_NAVEGADOR"):
+        threading.Timer(0.5, webbrowser.open, [f"http://127.0.0.1:{PUERTO}"]).start()
+    servidor.run()

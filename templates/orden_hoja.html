@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block titulo %}Orden {{ '%05d' % datos.numero_orden }}{% endblock %}
+{% block contenido %}
+<div class="acciones no-imprimir">
+    {% if nueva %}<p class="aviso ok">Orden Nº {{ '%05d' % datos.numero_orden }} guardada.</p>{% endif %}
+    {% if guardada %}<p class="aviso ok">Cambios guardados.</p>{% endif %}
+    <button class="boton" onclick="window.print()">Imprimir / guardar PDF</button>
+</div>
+
+<form method="post" action="{{ url_for('guardar_taller', numero=datos.numero_orden) }}" class="tarjeta taller no-imprimir">
+    <h2>Trabajo del técnico</h2>
+    {% if errores %}
+    <div class="aviso error"><b>No se guardó:</b>
+        <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <input type="hidden" name="version" value="{{ datos.version }}">
+    <div class="rejilla">
+        <label>Estado
+            <select name="estado">
+                {% for e in opciones.ESTADOS %}<option {% if e == datos.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Técnico
+            <select name="tecnico">
+                <option value="">Sin asignar</option>
+                {% for t in opciones.TECNICOS %}<option {% if t == datos.tecnico %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Boleta / factura
+            <input type="text" name="boleta" value="{{ datos.boleta or '' }}" maxlength="20">
+        </label>
+        <label class="ancho">Diagnóstico técnico
+            <textarea name="diagnostico" rows="2" maxlength="220">{{ datos.diagnostico or '' }}</textarea>
+        </label>
+        <label class="ancho">Solución
+            <textarea name="solucion" rows="2" maxlength="130">{{ datos.solucion or '' }}</textarea>
+        </label>
+        <label class="ancho">Estado del artefacto
+            <input type="text" name="estado_artefacto" value="{{ datos.estado_artefacto or '' }}" maxlength="100">
+        </label>
+    </div>
+    <button class="boton verde">Guardar cambios</button>
+</form>
+
+<section class="tarjeta taller no-imprimir" id="presupuesto">
+    <h2>Presupuesto</h2>
+    {% if datos.error_linea %}<p class="aviso error">{{ datos.error_linea }}</p>{% endif %}
+
+    {% if lineas %}
+    <table class="listado">
+        <tr><th>Cant.</th><th>Descripción</th><th>Valor</th><th>Total</th><th>Stock</th><th></th></tr>
+        {% for l in lineas %}
+        <tr>
+            <td>{{ l.cantidad }}</td>
+            <td>{{ l.descripcion }}{% if l.codigo %} <small>{{ l.codigo }}</small>{% endif %}</td>
+            <td>${{ l.valor | miles }}</td>
+            <td>${{ (l.cantidad * l.valor) | miles }}</td>
+            <td>{% if not l.repuesto_id %}—
+                {% elif l.descontado %}Descontado
+                {% elif l.stock >= l.cantidad %}Hay {{ l.stock }}
+                {% else %}<b class="req">Hay {{ l.stock }}: pedir</b>{% endif %}</td>
+            <td>{% if not usados %}
+                <form method="post" action="{{ url_for('quitar_linea', numero=datos.numero_orden, linea=l.id) }}">
+                    <button class="boton">Quitar</button>
+                </form>{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    <p>Subtotal <b>${{ subtotal | miles }}</b> · Abono <b>${{ datos.valor_revision | miles }}</b> ·
+       Total a pagar <b>${{ total | miles }}</b></p>
+    {% endif %}
+
+    {% if usados %}
+    <p class="aviso">La orden está «{{ datos.estado }}»: los repuestos ya se descontaron del inventario.</p>
+    {% else %}
+    <form method="post" action="{{ url_for('agregar_linea', numero=datos.numero_orden) }}" class="buscador">
+        <label>Repuesto (escanee o busque)
+            <input type="text" name="codigo" list="catalogo" required autocomplete="off"></label>
+        <datalist id="catalogo">
+            {% for r in catalogo %}<option value="{{ r.codigo }}">{{ r.nombre }} (hay {{ r.cantidad }})</option>{% endfor %}
+        </datalist>
+        <label>Cantidad <input type="number" name="cantidad" min="1" value="1" required></label>
+        <button class="boton verde">Agregar repuesto</button>
+    </form>
+    <form method="post" action="{{ url_for('agregar_linea', numero=datos.numero_orden) }}" class="buscador">
+        <label>Mano de obra u otro <input type="text" name="descripcion" maxlength="60" required></label>
+        <label>Cantidad <input type="number" name="cantidad" min="1" value="1" required></label>
+        <label>Valor ($) <input type="text" name="valor" inputmode="numeric" required></label>
+        <button class="boton">Agregar cobro</button>
+    </form>
+    {% endif %}
+</section>
+<script src="{{ url_for('static', filename='taller.js') }}"></script>
+
+{% set editar = false %}
+{% include "_papel.html" %}
+{% endblock %}

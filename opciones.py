@@ -1,0 +1,43 @@
+"""Listas del taller. Para agregar o quitar personas u opciones, edite aqui."""
+
+TECNICOS = ["Nector Ruminot", "Edison Perez", "Cristian Gomez"]
+
+RECEPCIONISTAS = ["Maria Villalobos", "Mario Antipan (hijo)", "Mario Antipan (padre)"]
+
+PRODUCTOS = [
+    "LAVADORA", "SECADORA", "LAVADORA/SECADORA", "COCINA", "HORNO EMPOTRADO",
+    "HORNO ELECTRICO", "CAFETERA", "LICUADORA", "CALEFONT", "ESTUFA A GAS",
+    "ESTUFA A MECHA", "CALEFACTOR", "ESTUFA FAN HEATHER", "OTRO",
+]
+
+COMUNAS = [
+    "Temuco", "Padre Las Casas", "Labranza", "Villarrica", "Pucón",
+    "Nueva Imperial", "Carahue", "Freire", "Pitrufquén", "Gorbea",
+    "Loncoche", "Lautaro", "Victoria", "Angol", "Otro",
+]
+
+# Estados de una orden, en el orden en que normalmente ocurren.
+ESTADOS = [
+    "Recibida", "En revisión", "Revisada", "Presupuestada", "Aprobada", "Rechazada",
+    "Esperando repuesto", "En reparación", "Reparada", "Entregada",
+]
+
+# Categorias del inventario de repuestos.
+CATEGORIAS = [
+    "Lavadora", "Secadora", "Calefón", "Cocina", "Horno", "Estufa",
+    "Licuadora", "Cafetera", "General / Otros",
+]
+
+# Texto del contador de cada estado en la pantalla de inicio y su color.
+CONTADORES = {
+    "Recibida": ("Recibidas, por revisar", "celeste"),
+    "En revisión": ("En revisión", "celeste"),
+    "Revisada": ("Revisadas, pendientes de presupuesto", "amarillo"),
+    "Presupuestada": ("Presupuestadas, esperando al cliente", "amarillo"),
+    "Aprobada": ("Pendientes de reparación", "azul"),
+    "Rechazada": ("Rechazadas por el cliente", "rojo"),
+    "Esperando repuesto": ("Esperando repuesto", "amarillo"),
+    "En reparación": ("En reparación", "azul"),
+    "Reparada": ("Reparadas, por entregar", "verde"),
+    "Entregada": ("Entregadas", "gris"),
+}

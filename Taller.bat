@@ -1,3 +1,5 @@
 @echo off
-start http://127.0.0.1:5000
-start /b pythonw APP.py
+cd /d "%~dp0"
+title Sistema del taller - no cerrar
+python APP.py
+if errorlevel 1 pause

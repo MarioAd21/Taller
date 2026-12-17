@@ -1,0 +1,177 @@
+{# Ficha igual al talonario en papel. La usan el ingreso (editar=True) y la hoja guardada. #}
+
+{% macro texto(nombre, requerido=false, ayuda="", largo=60) -%}
+{%- if editar -%}
+<input type="text" name="{{ nombre }}" id="{{ nombre }}" value="{{ datos.get(nombre) or '' }}" placeholder="{{ ayuda }}"
+       aria-label="{{ nombre }}" maxlength="{{ largo }}" autocomplete="off" {% if requerido %}required{% endif %}>
+{%- else -%}<span class="dato">{{ datos.get(nombre) or '' }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro lista(nombre, valores, requerido=false) -%}
+{%- if editar -%}
+<select name="{{ nombre }}" id="{{ nombre }}" aria-label="{{ nombre }}" {% if requerido %}required{% endif %}>
+    <option value=""></option>
+    {% for v in valores %}<option value="{{ v }}" {% if datos.get(nombre) == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+</select>
+{%- else -%}<span class="dato">{{ datos.get(nombre) or '' }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% set partes = (datos.get('fecha') or '').split('-') %}
+{% set dia_mes_ano = [partes[2], partes[1], partes[0][2:]] if partes|length == 3 else ['', '', ''] %}
+
+<article class="papel">
+    <header class="cabecera">
+        <div class="empresa">
+            <div class="marcas">
+                <img src="{{ url_for('static', filename='Electrolux_logo.png') }}" alt="Electrolux">
+                <img src="{{ url_for('static', filename='Mademsa_logo.png') }}" alt="Mademsa">
+                <img src="{{ url_for('static', filename='Fensa_logo.png') }}" alt="Fensa">
+                <i class="salto"></i>
+                <img src="{{ url_for('static', filename='Oster_logo.png') }}" alt="Oster">
+                <img src="{{ url_for('static', filename='Ursus_logo.png') }}" alt="Ursus Trotter">
+                <b>MULTI MARCAS</b>
+            </div>
+            <h2>CENTRAL REPUESTOS VILLALOBOS SpA</h2>
+            <p>R.U.T.: 77.078.841-2<br>
+               <b>COMERCIALIZADORA DE REPUESTOS Y LINEA BLANCA</b><br>
+               Miraflores N° 981 Local 2 - Fono: 45 2736573 - Temuco</p>
+            <div class="contacto">
+                <img src="{{ url_for('static', filename='logo_ficha.svg') }}" alt="Central Repuestos">
+                <p>Comuna de Temuco<br>Whatsapp: +56 959928846</p>
+            </div>
+        </div>
+
+        <div class="folio">
+            {% if editar %}<span title="El número se asigna al guardar">Nº _____</span>
+            {% else %}Nº {{ '%05d' % datos.numero_orden }}{% endif %}
+        </div>
+
+        <div class="derecha">
+            <h1>PRESUPUESTO - CONTRATO SERVICIOS<br>Y RECIBO DE REPARACION</h1>
+            <table class="estado">
+                <tr><th class="st">STATUS</th><th colspan="3">FECHA</th><th class="tc">TEC.</th></tr>
+                {% for paso in (pasos or []) %}
+                <tr>
+                    <td class="dato">{{ paso.estado }}</td>
+                    {% set f = paso.fecha.split('-') %}
+                    <td class="dato">{{ f[2] }}</td><td class="dato">{{ f[1] }}</td><td class="dato">{{ f[0][2:] }}</td>
+                    <td class="dato">{% for p in (paso.tecnico or '').split() %}{{ p[0] }}{% endfor %}</td>
+                </tr>
+                {% endfor %}
+                {% for _ in range(4 - (pasos or [])|length) %}<tr><td></td><td></td><td></td><td></td><td></td></tr>{% endfor %}
+            </table>
+        </div>
+    </header>
+
+    <div class="franja-solicitud">
+        <div class="caja rut">
+            <div class="oscuro">R.U.T.:</div>
+            <div class="valor dato" id="rut_copia">{{ datos.get('rut') or '' }}</div>
+        </div>
+        <div class="caja solicitud">
+            <div class="oscuro">F. SOLICITUD</div>
+            {% if editar %}
+                <input type="date" name="fecha" id="fecha" value="{{ datos.get('fecha') or '' }}" aria-label="fecha" required>
+            {% else %}
+                <div class="tres">{% for parte in dia_mes_ano %}<span class="dato">{{ parte }}</span>{% endfor %}</div>
+            {% endif %}
+        </div>
+        <div class="caja receptor">
+            <div class="oscuro">RECIBIDO POR</div>
+            <div class="valor">{{ lista('recepcionista', opciones.RECEPCIONISTAS, true) }}</div>
+        </div>
+        <div class="caja correo"><label>Email:</label>{{ texto('email', largo=80) }}</div>
+    </div>
+
+    <div class="renglon">
+        <div style="width:25%"><label>R. U. T.:</label>{{ texto('rut', ayuda='12.345.678-5', largo=12) }}</div>
+        <div style="width:54%"><label>SEÑOR(A)</label>{{ texto('nombre', true) }}</div>
+        <div style="width:21%"><label>VILLA</label>{{ texto('villa', largo=30) }}</div>
+    </div>
+    <div class="renglon">
+        <div style="width:49%"><label>DOMICILIO</label>{{ texto('domicilio', true) }}</div>
+        <div style="width:11%"><label>Nº</label>{{ texto('numero', true, largo=10) }}</div>
+        <div style="width:11%"><label>DEPTO.</label>{{ texto('depto', largo=8) }}</div>
+        <div style="width:11%"><label>BLOCK</label>{{ texto('block', largo=8) }}</div>
+        <div style="width:18%"><label>FONO</label>{{ texto('celular', true, largo=15) }}</div>
+    </div>
+    <div class="renglon">
+        <div style="width:25%"><label>COMUNA</label>{{ lista('comuna', opciones.COMUNAS, true) }}</div>
+        <div style="width:24%"><label>CIUDAD</label>{{ lista('ciudad', opciones.COMUNAS) }}</div>
+        <div style="width:33%"><label>SECTOR</label>{{ texto('sector', largo=30) }}</div>
+        <div style="width:18%"><label>FONO</label>{{ texto('telefono', largo=15) }}</div>
+    </div>
+
+    <table class="artefacto">
+        <tr><th>PRODUCTO</th><th>NOMBRE ARTEFACTO</th><th>Nº DE SERIE</th></tr>
+        <tr>
+            <td>{{ lista('producto', opciones.PRODUCTOS, true) }}</td>
+            <td>{{ texto('marca_modelo', largo=45) }}</td>
+            <td rowspan="2">{{ texto('numero_serie', true, 'S/N si no tiene', 30) }}</td>
+        </tr>
+        <tr>
+            <td colspan="2">
+                <label>RECLAMO DEL CLIENTE</label>
+                {% if editar %}<textarea name="reclamo" id="reclamo" rows="2" maxlength="180" aria-label="reclamo" required>{{ datos.get('reclamo') or '' }}</textarea>
+                {% else %}<span class="dato">{{ datos.reclamo }}</span>{% endif %}
+            </td>
+        </tr>
+        <tr><td colspan="2" rowspan="2" class="largo"><label>DIAGNOSTICO TECNICO</label> <span class="dato">{{ datos.get('diagnostico') or '' }}</span></td><th>BOLETA / FACTURA</th></tr>
+        <tr><td rowspan="2">{{ texto('boleta', largo=20) }}</td></tr>
+        <tr><td colspan="2" class="largo"><label>SOLUCION</label> <span class="dato">{{ datos.get('solucion') or '' }}</span></td></tr>
+    </table>
+
+    <table class="detalle">
+        <colgroup>
+            {% for _ in range(9) %}<col class="marca-col">{% endfor %}
+            <col class="uc"><col class="cant"><col><col class="plata"><col class="plata">
+        </colgroup>
+        <tr><th colspan="9"></th><th>U. C.</th><th>CANTIDAD</th><th>DESCRIPCION</th><th>VALOR</th><th>TOTAL</th></tr>
+        {% set filas = lineas or [] %}
+        {% for l in filas %}
+        <tr>{% for _ in range(10) %}<td></td>{% endfor %}
+            <td class="dato centro">{{ l.cantidad }}</td><td class="dato">{{ l.descripcion }}</td>
+            <td class="dato monto">{{ l.valor | miles }}</td><td class="dato monto">{{ (l.cantidad * l.valor) | miles }}</td></tr>
+        {% endfor %}
+        {% for _ in range(7 - filas|length) %}<tr>{% for _ in range(14) %}<td></td>{% endfor %}</tr>{% endfor %}
+    </table>
+
+    <div class="cierre">
+        <div class="tecnico">
+            <div class="oscuro">NOMBRE DEL TECNICO</div>
+            <div class="valor">{{ lista('tecnico', opciones.TECNICOS) }}</div>
+        </div>
+        <table class="totales">
+            <tr><th>SUB TOTAL</th><td class="signo">$</td>
+                <td class="monto dato">{{ subtotal | miles if subtotal is number else '' }}</td></tr>
+            <tr><th>ABONO <small>(revisión)</small></th><td class="signo">$</td>
+                <td class="monto">
+                    {%- if editar -%}{{ texto('valor_revision', true, 'valor', 11) }}
+                    {%- else -%}<span class="dato">{{ datos.valor_revision | miles }}</span>{%- endif -%}
+                </td></tr>
+            <tr><th>TOTAL</th><td class="signo">$</td>
+                <td class="monto dato">{{ total | miles if total is number else '' }}</td></tr>
+        </table>
+    </div>
+
+    <ol class="condiciones">
+        <li>EL ARTEFACTO INDIVIDUALIZADO, A PETICION DEL <b>"CLIENTE"</b> QUEDA A DISPOSICION DE <b>LA EMPRESA</b> PARA QUE ESTE EFECTUE LAS REVISIONES, CONFECCION DE REPUESTOS Y/O REPARACIONES QUE TECNICA Y ESTETICAMENTE REQUIERA PARA SU NORMAL Y CORRECTO FUNCIONAMIENTO.</li>
+        <li><b>LA EMPRESA</b>. NO ASUME RESPONSABILIDAD POR EL DETERIORO NATURAL QUE SUFRAN LOS ARTEFACTOS REZAGADOS EN SUS BODEGAS Y/O TALLERES CUANDO ESTA PERMANENCIA SEA DE RESPONSABILIDAD DE <b>"EL CLIENTE"</b>, ASIMISMO <b>LA EMPRESA</b>, TAMPOCO SE RESPONSABILIZA POR DAÑOS, PRODUCTO DE FUERZA MAYOR.</li>
+        <li><b>"EL CLIENTE"</b>, DEBE RETIRAR SU ARTEFACTO EN UN PLAZO MAXIMO DE 15 DIAS CONTADOS DESDE LA FECHA DE SUSCRIPCION DE ESTE CONTRATO.</li>
+        <li>SI TRANSCURRIDO UN AÑO CONTADO DESDE LA FECHA DE SUSCRIPCION DE ESTE CONTRATO <b>"CLIENTE"</b> NO HA RETIRADO SU ARTEFACTO, ESTE SE ENTENDERA ABANDONADO EN FAVOR DE <b>LA EMPRESA</b>.</li>
+        <li>EL PRESENTE CONTRATO - RECIBO ES NOMINATIVO E INTRANSFERIBLE, PARA HACER ENTREGA DEL ARTEFACTO <b>"EL CLIENTE"</b> DEBE PRESENTAR LA COPIA DE ESTE INSTRUMENTO QUE SE LE HA ENTREGADO, EN CASO DE EXTRAVIO <b>"EL CLIENTE"</b> DEBERA ACREDITAR SU IDENTIDAD.</li>
+        <li>LA VALIDEZ DEL PRESENTE PRESUPUESTO ES DE 30 DIAS CONTADOS DESDE LA FECHA DE SUSCRIPCION DE ESTE CONTRATO.</li>
+        <li>EL PRESENTE CONTRATO-RECIBO SE CELEBRA EN DUPLICADO, DECLARANDO <b>"EL CLIENTE"</b>, RECIBIR EN ESTE ACTO UN EJEMPLAR.</li>
+    </ol>
+
+    <div class="estado-artefacto"><b>ESTADO DEL ARTEFACTO</b><span class="dato">{{ datos.get('estado_artefacto') or '' }}</span></div>
+    <div class="linea-larga"></div>
+    <p class="aviso-copia">PRESENTE ESTA COPIA PARA RETIRAR SU ARTEFACTO</p>
+
+    <div class="firmas">
+        <div><span></span>CLIENTE</div>
+        <div><span class="dato" id="firma_receptor">{{ datos.get('recepcionista') or '' }}</span>P.P. CONCESIONARIO</div>
+        <div><span></span>RECIBI CONFORME DEL CLIENTE</div>
+        <div class="cedula"><span></span>CED. I. Nº</div>
+    </div>
+</article>
