@@ -25,6 +25,31 @@ Los ingresos son lo cobrado: el abono al recibir la orden y el saldo al marcarla
 La ganancia resta el costo de los repuestos usados (campo «Precio de costo» de cada repuesto).
 Las ventas de mesón no se registran todavía.
 
+## Pago a técnicos
+
+En **Técnicos** se ve cada semana (lunes a domingo) lo que reparó cada uno y lo que le
+corresponde: un porcentaje, ajustable ahí mismo, de lo que queda al restar los repuestos del
+total de la reparación. Ejemplo: total $100.000, repuesto $20.000, se calcula sobre $80.000.
+Cuenta la semana en que la orden quedó **Reparada**.
+
+## Precio ajustado
+
+En el presupuesto de la orden, **Total final a cobrar** permite cobrar más o menos que lo que
+suman las líneas. La hoja del cliente muestra entonces los trabajos sin precios por separado, y
+el motivo queda solo en el sistema. El dinero del inicio y el pago al técnico usan ese total.
+
+## Avisos de atraso
+
+Cada orden muestra cuántos días lleva en su estado. Al pasar el plazo se marca en amarillo y al
+doble en rojo; aparecen en el inicio y en el menú. Los plazos se cambian en `opciones.py`
+(`PLAZOS`).
+
+## Quién usa cada PC
+
+Al abrir se elige **General** o **Técnico** (y cuál). El técnico ve solo sus órdenes, las que no
+tienen técnico y la consulta de repuestos, sin dinero ni pagos. No pide clave: ordena la vista,
+no impide que alguien elija General.
+
 ## Presupuesto
 
 En cada orden se agregan repuestos (escaneando o buscando) y cobros como mano de obra.

@@ -4,97 +4,35 @@
 <div class="acciones no-imprimir">
     {% if nueva %}<p class="aviso ok">Orden Nº {{ '%05d' % datos.numero_orden }} guardada. Se imprimen 2 copias: cliente y taller.</p>{% endif %}
     {% if guardada %}<p class="aviso ok">Cambios guardados.</p>{% endif %}
-    <button class="boton" onclick="window.print()">Imprimir / guardar PDF</button>
+    <button class="boton verde" form="f-taller">Guardar cambios</button>
+    <button class="boton" id="imprimir" type="button">Imprimir / guardar PDF</button>
 </div>
 
-<form method="post" action="{{ url_for('guardar_taller', numero=datos.numero_orden) }}" class="tarjeta taller no-imprimir">
-    <h2>Trabajo del técnico</h2>
-    {% if errores %}
-    <div class="aviso error"><b>No se guardó:</b>
-        <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
-    </div>
-    {% endif %}
+{# Las casillas estan repartidas en la hoja y se unen a estos formularios con form="...". #}
+<form id="f-taller" method="post" action="{{ url_for('guardar_taller', numero=datos.numero_orden) }}">
     <input type="hidden" name="version" value="{{ datos.version }}">
-    <div class="rejilla">
-        <label>Estado
-            <select name="estado">
-                {% for e in opciones.ESTADOS %}<option {% if e == datos.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}
-            </select>
-        </label>
-        <label>Técnico
-            <select name="tecnico">
-                <option value="">Sin asignar</option>
-                {% for t in opciones.TECNICOS %}<option {% if t == datos.tecnico %}selected{% endif %}>{{ t }}</option>{% endfor %}
-            </select>
-        </label>
-        <label>Boleta / factura
-            <input type="text" name="boleta" value="{{ datos.boleta or '' }}" maxlength="20">
-        </label>
-        <label class="ancho">Diagnóstico técnico
-            <textarea name="diagnostico" rows="2" maxlength="220">{{ datos.diagnostico or '' }}</textarea>
-        </label>
-        <label class="ancho">Solución
-            <textarea name="solucion" rows="2" maxlength="130">{{ datos.solucion or '' }}</textarea>
-        </label>
-        <label class="ancho">Estado del artefacto
-            <input type="text" name="estado_artefacto" value="{{ datos.estado_artefacto or '' }}" maxlength="100">
-        </label>
-    </div>
-    <button class="boton verde">Guardar cambios</button>
 </form>
+<form id="f-ajuste" method="post" action="{{ url_for('ajustar_total', numero=datos.numero_orden) }}"></form>
+<form id="f-repuesto" method="post" action="{{ url_for('agregar_linea', numero=datos.numero_orden) }}"></form>
+<form id="f-cobro" method="post" action="{{ url_for('agregar_linea', numero=datos.numero_orden) }}"></form>
+{% for l in lineas %}
+<form id="f-quitar-{{ l.id }}" method="post" action="{{ url_for('quitar_linea', numero=datos.numero_orden, linea=l.id) }}"></form>
+{% endfor %}
+<datalist id="catalogo">
+    {% for r in catalogo %}<option value="{{ r.codigo }}">{{ r.nombre }} (hay {{ r.cantidad }}){% if r.compatibilidad %} · {{ r.compatibilidad | truncate(60) }}{% endif %}</option>{% endfor %}
+</datalist>
 
-<section class="tarjeta taller no-imprimir" id="presupuesto">
-    <h2>Presupuesto</h2>
-    {% if datos.error_linea %}<p class="aviso error">{{ datos.error_linea }}</p>{% endif %}
-
-    {% if lineas %}
-    <table class="listado">
-        <tr><th>Cant.</th><th>Descripción</th><th>Valor</th><th>Total</th><th>Stock</th><th></th></tr>
-        {% for l in lineas %}
-        <tr>
-            <td>{{ l.cantidad }}</td>
-            <td>{{ l.descripcion }}{% if l.codigo %} <small>{{ l.codigo }}</small>{% endif %}</td>
-            <td>${{ l.valor | miles }}</td>
-            <td>${{ (l.cantidad * l.valor) | miles }}</td>
-            <td>{% if not l.repuesto_id %}—
-                {% elif l.descontado %}Descontado
-                {% elif l.stock >= l.cantidad %}Hay {{ l.stock }}
-                {% else %}<b class="req">Hay {{ l.stock }}: pedir</b>{% endif %}</td>
-            <td>{% if not usados %}
-                <form method="post" action="{{ url_for('quitar_linea', numero=datos.numero_orden, linea=l.id) }}">
-                    <button class="boton">Quitar</button>
-                </form>{% endif %}</td>
-        </tr>
-        {% endfor %}
-    </table>
-    <p>Subtotal <b>${{ subtotal | miles }}</b> · Abono <b>${{ datos.valor_revision | miles }}</b> ·
-       Total a pagar <b>${{ total | miles }}</b></p>
-    {% endif %}
-
-    {% if usados %}
-    <p class="aviso">La orden está «{{ datos.estado }}»: los repuestos ya se descontaron del inventario.</p>
-    {% else %}
-    <form method="post" action="{{ url_for('agregar_linea', numero=datos.numero_orden) }}" class="buscador">
-        <label>Repuesto (escanee o busque)
-            <input type="text" name="codigo" list="catalogo" required autocomplete="off"></label>
-        <datalist id="catalogo">
-            {% for r in catalogo %}<option value="{{ r.codigo }}">{{ r.nombre }} (hay {{ r.cantidad }})</option>{% endfor %}
-        </datalist>
-        <label>Cantidad <input type="number" name="cantidad" min="1" value="1" required></label>
-        <button class="boton verde">Agregar repuesto</button>
-    </form>
-    <form method="post" action="{{ url_for('agregar_linea', numero=datos.numero_orden) }}" class="buscador">
-        <label>Mano de obra u otro <input type="text" name="descripcion" maxlength="60" required></label>
-        <label>Cantidad <input type="number" name="cantidad" min="1" value="1" required></label>
-        <label>Valor ($) <input type="text" name="valor" inputmode="numeric" required></label>
-        <button class="boton">Agregar cobro</button>
-    </form>
-    {% endif %}
-</section>
+<div class="no-imprimir">
+    {% if usados %}<p class="aviso">La orden está «{{ datos.estado }}»: los repuestos ya se descontaron del inventario.</p>{% endif %}
+    {% set editar = false %}{% set trabajar = true %}
+    {% include "_papel.html" %}
+    {% if not tecnico_actual %}<p class="nota-hoja">«Precio final» vacío cobra lo que suma el presupuesto. Si lo cambia, la hoja impresa muestra los trabajos sin precios por separado.</p>{% endif %}
+</div>
 <script src="{{ url_for('static', filename='taller.js') }}"></script>
 
-{% set editar = false %}
-{% include "_papel.html" %}
+{# Lo que se imprime: la hoja limpia, sin casillas ni datos internos. #}
+{% set trabajar = false %}
+<div class="solo-imprimir">{% include "_papel.html" %}</div>
 {% if nueva %}
 {# Orden recien guardada: se imprimen dos copias, cliente y taller. #}
 <div class="segunda-copia">{% include "_papel.html" %}</div>

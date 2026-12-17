@@ -15,6 +15,13 @@
                 {% for e in opciones.ESTADOS %}<option {% if e == filtros.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}
             </select>
         </label>
+        <label>Técnico
+            <select name="tecnico">
+                <option value="">Todos</option>
+                {% for t in opciones.TECNICOS %}<option {% if t == filtros.tecnico %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+        </label>
+        <label><span>Solo atrasadas</span><input type="checkbox" name="atrasadas" value="1" {% if solo_atrasadas %}checked{% endif %}></label>
         <button class="boton">Buscar</button>
         {% if filtrando %}<a href="{{ url_for('ordenes') }}">Ver todas</a>{% endif %}
     </form>

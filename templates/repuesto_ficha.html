@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_modelos.html" import modelos %}
+{% block titulo %}{{ r.nombre }}{% endblock %}
+{% block contenido %}
+<div class="acciones no-imprimir">
+    <p><a href="{{ url_for('repuestos') }}">← Volver al inventario</a></p>
+    {% if not tecnico_actual %}<a class="boton" href="{{ url_for('editar_repuesto', repuesto_id=r.id) }}">Editar datos</a>
+    <a class="boton" href="{{ url_for('etiquetas', repuesto_id=r.id) }}">Imprimir etiquetas</a>{% endif %}
+    <button class="boton" onclick="window.print()">Imprimir ficha</button>
+</div>
+
+{% if request.args.guardado %}<p class="aviso ok no-imprimir">Guardado.</p>{% endif %}
+{% if errores %}
+<div class="aviso error no-imprimir"><b>No se guardó:</b>
+    <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<article class="tarjeta taller ficha-repuesto">
+    <div class="ficha-foto">
+        {% if r.imagen %}
+            <img src="{{ url_for('imagen_repuesto', nombre=r.imagen) }}" alt="{{ r.nombre }}">
+        {% else %}
+            <div class="sin-foto">Sin foto<br>
+                {% if not tecnico_actual %}<a class="no-imprimir" href="{{ url_for('editar_repuesto', repuesto_id=r.id) }}">Agregar una</a>{% endif %}</div>
+        {% endif %}
+        <div class="codigo-barras">
+            <svg viewBox="0 0 {{ ancho }} 40" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="{{ r.codigo }}">
+                {% for x, w in trazos %}<rect x="{{ x }}" y="0" width="{{ w }}" height="40"/>{% endfor %}
+            </svg>
+            <div>{{ r.codigo }}</div>
+        </div>
+    </div>
+    <div class="ficha-datos">
+        <h1>{{ r.nombre }}</h1>
+        <p class="{{ 'aviso error' if r.cantidad <= r.minimo else 'aviso ok' }}">
+            Stock: quedan {{ r.cantidad }}<small> · mínimo {{ r.minimo }}</small></p>
+        <dl>
+            <dt>Precio de venta</dt><dd>${{ r.precio | miles }}</dd>
+            {% if not tecnico_actual %}<dt class="no-imprimir">Precio de costo</dt><dd class="no-imprimir">{{ '$' ~ (r.costo | miles) if r.costo else 'Sin indicar' }}</dd>{% endif %}
+            <dt>Categoría</dt><dd>{{ r.categoria }}</dd>
+            <dt>Ubicación</dt><dd>{{ r.ubicacion or 'Sin indicar' }}</dd>
+            <dt>Medidas</dt><dd>{{ r.dimensiones or 'Sin indicar' }}</dd>
+            <dt>Sirve para</dt><dd>{{ modelos(r.compatibilidad) }}</dd>
+            <dt>Descripción</dt><dd class="largo">{{ r.descripcion or 'Sin descripción' }}</dd>
+        </dl>
+    </div>
+</article>
+
+{% if not tecnico_actual %}<form method="post" action="{{ url_for('cambiar_stock', repuesto_id=r.id) }}" class="tarjeta taller no-imprimir">
+    <h2>Registrar movimiento</h2>
+    <div class="rejilla">
+        <label>Movimiento
+            <select name="tipo">
+                <option value="Entrada">Entrada (llegaron)</option>
+                <option value="Salida">Salida (venta o uso)</option>
+                <option value="Conteo">Conteo (hay en total)</option>
+            </select>
+        </label>
+        <label>Cantidad <input type="number" name="cantidad" min="0" required></label>
+        <label>Nota <input type="text" name="nota" maxlength="100" placeholder="Ej: orden 10012"></label>
+    </div>
+    <button class="boton verde">Registrar</button>
+</form>{% endif %}
+
+{% if movimientos and not tecnico_actual %}
+<section class="tarjeta taller no-imprimir">
+    <h2>Últimos movimientos</h2>
+    <table class="listado">
+        <tr><th>Fecha</th><th>Movimiento</th><th>Cambio</th><th>Quedaron</th><th>Nota</th></tr>
+        {% for m in movimientos %}
+        <tr><td>{{ m.fecha | fecha_cl }}</td><td>{{ m.tipo }}</td><td>{{ '%+d' % m.cambio }}</td><td>{{ m.quedan }}</td><td>{{ m.nota }}</td></tr>
+        {% endfor %}
+    </table>
+</section>
+{% endif %}
+{% endblock %}

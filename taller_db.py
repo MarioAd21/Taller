@@ -5,6 +5,7 @@ from pathlib import Path
 import inventario
 import opciones
 import presupuesto
+import tecnicos
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS clientes (
@@ -57,6 +58,8 @@ COLUMNAS_NUEVAS = {
         "villa": "TEXT", "sector": "TEXT", "email": "TEXT",
         "diagnostico": "TEXT", "solucion": "TEXT", "estado_artefacto": "TEXT",
         "version": "INTEGER NOT NULL DEFAULT 0",
+        # Vacio: se cobra lo que suma el presupuesto. El motivo no se imprime.
+        "total_ajustado": "INTEGER", "motivo_ajuste": "TEXT",
     },
     "repuestos": {"costo": "INTEGER NOT NULL DEFAULT 0"},
     "lineas": {"costo": "INTEGER NOT NULL DEFAULT 0"},
@@ -87,6 +90,7 @@ def crear(ruta):
         conn.executescript(ESQUEMA)
         conn.executescript(inventario.ESQUEMA)
         conn.executescript(presupuesto.ESQUEMA)
+        conn.executescript(tecnicos.ESQUEMA)
         # Bases creadas con una version anterior.
         for tabla, columnas in COLUMNAS_NUEVAS.items():
             existentes = {f["name"] for f in conn.execute(f"PRAGMA table_info({tabla})")}

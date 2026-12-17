@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block titulo %}Técnicos{% endblock %}
+{% block contenido %}
+<section class="tarjeta taller">
+    <h1>Trabajo y pago semanal</h1>
+    <p class="nota-dinero">Uso interno del taller: no entregar al cliente.</p>
+    <p><b>Semana del {{ s.lunes.strftime('%d/%m/%Y') }} al {{ s.domingo.strftime('%d/%m/%Y') }}</b></p>
+    <nav class="pestanas no-imprimir" aria-label="Elegir técnico">
+        <a href="{{ url_for('pago_tecnicos', semana=s.lunes.isoformat()) }}" {% if not elegido %}class="activa"{% endif %}>Todos</a>
+        {% for nombre in opciones.TECNICOS %}
+        <a href="{{ url_for('pago_tecnicos', semana=s.lunes.isoformat(), tecnico=nombre) }}" {% if nombre == elegido %}class="activa"{% endif %}>{{ nombre }}</a>
+        {% endfor %}
+    </nav>
+
+    <form class="buscador no-imprimir">
+        {% if elegido %}<input type="hidden" name="tecnico" value="{{ elegido }}">{% endif %}
+        <a class="boton" href="{{ url_for('pago_tecnicos', semana=anterior.isoformat(), tecnico=elegido or None) }}">← Semana anterior</a>
+        <label>Ir a la semana del <input type="date" name="semana" value="{{ s.lunes.isoformat() }}"></label>
+        <button class="boton">Ver</button>
+        <a class="boton" href="{{ url_for('pago_tecnicos', semana=siguiente.isoformat(), tecnico=elegido or None) }}">Semana siguiente →</a>
+        <button type="button" class="boton verde" onclick="window.print()">Imprimir</button>
+    </form>
+
+    <table class="listado montos">
+        <tr><th>Técnico</th><th>Reparadas</th><th>Total</th><th>Repuestos</th><th>Queda</th><th>Le corresponde</th></tr>
+        {% for nombre, t in visibles.items() %}
+        <tr><td>{{ nombre }}</td><td>{{ t.reparadas }}</td><td>${{ t.total | miles }}</td><td>${{ t.repuestos | miles }}</td>
+            <td>${{ t.queda | miles }}</td><td><b>${{ t.pago | miles }}</b></td></tr>
+        {% endfor %}
+        {% if not elegido %}<tr class="suma"><td>Total a pagar</td><td></td><td></td><td></td><td></td><td>${{ total | miles }}</td></tr>{% endif %}
+    </table>
+    {% if s.sin_tecnico %}
+    <p class="aviso error">Hay órdenes terminadas sin técnico, que no se le pagan a nadie:
+        {% for n in s.sin_tecnico %}<a href="{{ url_for('ver_orden', numero=n) }}">{{ '%05d' % n }}</a> {% endfor %}</p>
+    {% endif %}
+</section>
+
+{% for nombre, t in visibles.items() if t.trabajos %}
+<section class="tarjeta taller">
+    <h2>{{ nombre }} · le corresponde ${{ t.pago | miles }}</h2>
+    <p class="nota-dinero">{{ t.porcentaje }} % de lo que queda al restar los repuestos del total.</p>
+    <table class="listado montos">
+        <tr><th>Día</th><th>Orden</th><th>Artefacto</th><th>Total</th><th>Repuestos</th><th>Queda</th><th>Pago</th></tr>
+        {% for w in t.trabajos %}
+        <tr><td>{{ w.dia }} {{ w.fecha | fecha_cl }}</td>
+            <td><a href="{{ url_for('ver_orden', numero=w.orden.numero_orden) }}">{{ '%05d' % w.orden.numero_orden }}</a></td>
+            <td>{{ w.orden.producto }} {{ w.orden.marca_modelo }}{% if w.rechazada %} <small>(rechazada: solo revisión)</small>{% endif %}
+                {% for p in w.piezas %}<br><small>{{ p.cantidad }} × {{ p.descripcion }}: ${{ (p.cantidad * p.valor) | miles }}</small>{% endfor %}</td>
+            <td>${{ w.total | miles }}{% if w.ajustado %}<br><small>ajustado (era ${{ w.suma | miles }}){% if w.orden.motivo_ajuste %}: {{ w.orden.motivo_ajuste }}{% endif %}</small>{% endif %}</td>
+            <td>{% if w.repuestos %}${{ w.repuestos | miles }}{% else %}—{% endif %}</td>
+            <td>${{ w.queda | miles }}</td><td>${{ w.pago | miles }}</td></tr>
+        {% endfor %}
+    </table>
+</section>
+{% endfor %}
+
+{% if elegido and not visibles[elegido].trabajos %}
+<p class="aviso">{{ elegido }} no tiene trabajos terminados esta semana.</p>
+{% endif %}
+
+<form method="post" action="{{ url_for('guardar_porcentajes') }}" class="tarjeta taller no-imprimir">
+    <h2>Cuánto se le paga a cada técnico</h2>
+    <input type="hidden" name="semana" value="{{ s.lunes.isoformat() }}">
+    <input type="hidden" name="tecnico" value="{{ elegido }}">
+    <table class="listado">
+        <tr><th>Técnico</th><th>Porcentaje que se le paga</th></tr>
+        {% for nombre, t in s.tecnicos.items() %}
+        <tr {% if elegido and nombre != elegido %}hidden{% endif %}><td>{{ nombre }}</td>
+            <td><input type="number" name="porcentaje_{{ loop.index0 }}" min="0" max="100" value="{{ t.porcentaje }}" required aria-label="porcentaje de {{ nombre }}"></td></tr>
+        {% endfor %}
+    </table>
+    <p class="nota-dinero">Si cambia un porcentaje, también cambia el cálculo de las semanas anteriores.</p>
+    <button class="boton verde">Guardar porcentajes</button>
+</form>
+{% endblock %}

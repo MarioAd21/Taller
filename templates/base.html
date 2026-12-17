@@ -9,13 +9,25 @@
 </head>
 <body>
     <header class="barra no-imprimir">
-        <a href="{{ url_for('panel') }}" class="marca"><img src="{{ url_for('static', filename='logo_central.svg') }}" alt="Central Repuestos"></a>
+        <a href="{{ url_for('mis_ordenes' if tecnico_actual else 'panel') }}" class="marca"><img src="{{ url_for('static', filename='logo_central.svg') }}" alt="Central Repuestos"></a>
+        {% if request.endpoint != 'entrar' %}
         <nav>
+            {% if tecnico_actual %}
+            <a href="{{ url_for('mis_ordenes') }}">Mis órdenes</a>
+            <a href="{{ url_for('repuestos') }}">Repuestos</a>
+            {% if cuantas_atrasadas %}<a class="campana" href="{{ url_for('mis_ordenes') }}">⚠ {{ cuantas_atrasadas }} {{ 'atrasada' if cuantas_atrasadas == 1 else 'atrasadas' }}</a>{% endif %}
+            <a href="{{ url_for('entrar') }}">{{ tecnico_actual }} · cambiar</a>
+            {% else %}
             <a href="{{ url_for('panel') }}">Inicio</a>
             <a href="{{ url_for('ordenes') }}">Buscar órdenes</a>
             <a href="{{ url_for('repuestos') }}">Repuestos</a>
+            <a href="{{ url_for('pago_tecnicos') }}">Técnicos</a>
+            {% if cuantas_atrasadas %}<a class="campana" href="{{ url_for('ordenes', atrasadas=1) }}">⚠ {{ cuantas_atrasadas }} {{ 'atrasada' if cuantas_atrasadas == 1 else 'atrasadas' }}</a>{% endif %}
+            <a href="{{ url_for('entrar') }}">Cambiar usuario</a>
             <a href="{{ url_for('nueva_orden') }}" class="boton verde">+ Nueva orden</a>
+            {% endif %}
         </nav>
+        {% endif %}
     </header>
     <main>
         {% block contenido %}{% endblock %}

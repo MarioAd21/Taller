@@ -9,6 +9,14 @@
     </div>
 </section>
 
+{% if atrasadas %}
+<section class="tarjeta atrasos">
+    <h1>⚠ Órdenes que necesitan atención ({{ atrasadas|length }})</h1>
+    {% with ordenes = atrasadas[:8] %}{% include "_tabla_ordenes.html" %}{% endwith %}
+    {% if atrasadas|length > 8 %}<p><a href="{{ url_for('ordenes', atrasadas=1) }}">Ver las {{ atrasadas|length }} →</a></p>{% endif %}
+</section>
+{% endif %}
+
 <h2 class="seccion">Dinero</h2>
 <div class="cifras">
     <div><span>Cobrado hoy</span><b>${{ dinero.hoy.ingresos | miles }}</b></div>

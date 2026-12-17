@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block contenido %}
+<section class="tarjeta entrada">
+    <img src="{{ url_for('static', filename='logo_central.svg') }}" alt="Central Repuestos">
+    {% if preguntar %}
+        <h1>¿Qué técnico eres?</h1>
+        <form method="post" class="opciones-entrada">
+            {% for t in opciones.TECNICOS %}
+            <button name="perfil" value="t{{ loop.index0 }}">{{ t }}</button>
+            {% endfor %}
+        </form>
+        <p><a href="{{ url_for('entrar') }}">← Volver</a></p>
+    {% else %}
+        <h1>¿Cómo vas a entrar?</h1>
+        <div class="opciones-entrada">
+            <form method="post"><button name="perfil" value="general">General
+                <small>Recepción y administración</small></button></form>
+            <a href="{{ url_for('entrar', tecnico=1) }}">Técnico
+                <small>Solo mis órdenes</small></a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

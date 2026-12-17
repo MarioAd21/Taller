@@ -59,7 +59,7 @@ def resumen(conn, hoy=None):
         filas = lineas.get(o["numero_orden"], [])
         if presupuesto.rechazada(conn, o["numero_orden"]):
             continue  # no se repara ni se cobra lo presupuestado
-        _, saldo = presupuesto.totales(filas, abono)
+        subtotal, saldo = presupuesto.totales(filas, abono, o["total_ajustado"])
         saldo = saldo or 0
 
         if o["estado"] in POR_COBRAR:
@@ -72,7 +72,7 @@ def resumen(conn, hoy=None):
             costo = sum(f["cantidad"] * f["costo"] for f in usados)
             sin_costo += sum(1 for f in usados if not f["costo"])
             repuestos = sum(f["cantidad"] * f["valor"] for f in usados)
-            mano_obra = sum(f["cantidad"] * f["valor"] for f in filas if not f["repuesto_id"])
+            mano_obra = max((subtotal or 0) - repuestos, 0)
             sumar(fecha, saldos=saldo, ingresos=saldo, costo=costo, ganancia=saldo - costo,
                   repuestos=repuestos, mano_obra=mano_obra, entregadas=1)
             if fecha[:7] == claves[-1]:

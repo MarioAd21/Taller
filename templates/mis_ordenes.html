@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Mis órdenes{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+    <h1>Hola, {{ tecnico_actual }}</h1>
+    <h2 class="seccion">Mis órdenes ({{ mias|length }})</h2>
+    {% if mias %}{% with ordenes = mias %}{% include "_tabla_ordenes.html" %}{% endwith %}
+    {% else %}<p>No tienes órdenes pendientes.</p>{% endif %}
+</section>
+<section class="tarjeta">
+    <h2 class="seccion">Sin técnico asignado ({{ libres|length }})</h2>
+    {% if libres %}
+    <p class="nota-dinero">Para tomar una, ábrela y pulsa «Guardar cambios»: queda a tu nombre.</p>
+    {% with ordenes = libres %}{% include "_tabla_ordenes.html" %}{% endwith %}
+    {% else %}<p>Todas las órdenes tienen técnico.</p>{% endif %}
+</section>
+{% endblock %}

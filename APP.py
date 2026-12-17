@@ -2,7 +2,6 @@
 import os
 import socket
 import threading
-import unicodedata
 import webbrowser
 from datetime import date
 from pathlib import Path
@@ -13,7 +12,11 @@ import dinero
 import inventario
 import opciones
 import presupuesto
+import alertas
+import perfiles
 import taller_db
+import tecnicos
+from inventario import sin_acentos
 
 CARPETA = Path(__file__).resolve().parent
 PUERTO = 5000
@@ -59,12 +62,6 @@ def fecha_cl(texto):
         return date.fromisoformat(texto).strftime("%d/%m/%Y")
     except (TypeError, ValueError):
         return texto or ""
-
-
-def sin_acentos(texto):
-    """Para buscar "maria" y encontrar "María"."""
-    partes = unicodedata.normalize("NFKD", texto or "")
-    return "".join(c for c in partes if not unicodedata.combining(c)).casefold()
 
 
 def solo_rut(texto):
@@ -153,14 +150,15 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
             "SELECT * FROM ordenes ORDER BY numero_orden DESC LIMIT 8"
         ).fetchall()
         return render_template(
-            "panel.html", ordenes=ultimas, resumen=resumen(conn), dinero=dinero.resumen(conn)
+            "panel.html", ordenes=alertas.con_dias(conn, ultimas), resumen=resumen(conn),
+            dinero=dinero.resumen(conn), atrasadas=alertas.atrasadas(conn),
         )
 
     @app.route("/ordenes")
     def ordenes():
         filtros = {
             c: request.args.get(c, "").strip()
-            for c in ("numero", "rut", "nombre", "fecha", "estado")
+            for c in ("numero", "rut", "nombre", "fecha", "estado", "tecnico")
         }
         numero = filtros["numero"]
         condiciones, valores = [], []
@@ -173,7 +171,7 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
         if filtros["nombre"]:
             condiciones.append("instr(sin_acentos(nombre), ?) > 0")
             valores.append(sin_acentos(filtros["nombre"]))
-        for campo in ("fecha", "estado"):
+        for campo in ("fecha", "estado", "tecnico"):
             if filtros[campo]:
                 condiciones.append(f"{campo} = ?")
                 valores.append(filtros[campo])
@@ -182,6 +180,11 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
         conn.create_function("solo_rut", 1, solo_rut, deterministic=True)
         if "en_taller" in request.args:
             condiciones.append("estado != 'Entregada'")
+        solo_atrasadas = "atrasadas" in request.args
+        if solo_atrasadas:
+            numeros = [o["numero_orden"] for o in alertas.atrasadas(conn)]
+            condiciones.append(f"numero_orden IN ({', '.join('?' * len(numeros)) or 'NULL'})")
+            valores.extend(numeros)
         donde = "WHERE " + " AND ".join(condiciones) if condiciones else ""
         encontradas = conn.execute(
             f"SELECT * FROM ordenes {donde} ORDER BY numero_orden DESC LIMIT 100",
@@ -196,7 +199,8 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
 
         total = conn.execute("SELECT COUNT(*) FROM ordenes").fetchone()[0]
         return render_template(
-            "ordenes.html", ordenes=encontradas, total=total,
+            "ordenes.html", ordenes=alertas.con_dias(conn, encontradas), total=total,
+            solo_atrasadas=solo_atrasadas,
             filtros=filtros, filtrando=bool(condiciones),
         )
 
@@ -225,13 +229,16 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
         if len(pasos) > 4:
             pasos = [pasos[0], *pasos[-3:]]
         filas = presupuesto.lineas(db(), datos["numero_orden"])
-        subtotal, total = presupuesto.totales(filas, datos["valor_revision"])
+        subtotal, total = presupuesto.totales(
+            filas, datos["valor_revision"], datos["total_ajustado"]
+        )
+        suma = sum(f["cantidad"] * f["valor"] for f in filas)
         catalogo = db().execute(
-            "SELECT codigo, nombre, cantidad FROM repuestos ORDER BY nombre"
+            "SELECT codigo, nombre, cantidad, compatibilidad FROM repuestos ORDER BY nombre"
         ).fetchall()
         return render_template(
             "orden_hoja.html", datos=datos, pasos=pasos, errores=errores,
-            lineas=filas, subtotal=subtotal, total=total, catalogo=catalogo,
+            lineas=filas, subtotal=subtotal, total=total, suma=suma, catalogo=catalogo,
             usados=datos["estado"] in presupuesto.ESTADOS_USADOS,
             nueva="nueva" in request.args, guardada="guardada" in request.args,
         )
@@ -246,6 +253,8 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
         datos = {
             c: request.form.get(c, "").strip() for c in taller_db.CAMPOS_TALLER
         }
+        if g.tecnico:
+            datos["tecnico"] = g.tecnico  # solo puede dejarla a su nombre
         estado = request.form.get("estado", "")
         version = request.form.get("version", "")
 
@@ -310,6 +319,29 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
             return error_presupuesto(numero, str(error))
         return redirect(url_for("ver_orden", numero=numero, _anchor="presupuesto"))
 
+    @app.route("/orden/<int:numero>/ajuste", methods=["POST"])
+    def ajustar_total(numero):
+        orden = buscar_orden(numero)
+        texto = request.form.get("total_ajustado", "").strip()
+        valor = inventario.numero(texto) if texto else None
+        if texto and valor is None:
+            return error_presupuesto(numero, "El total a cobrar debe ser un número en pesos")
+        if valor is not None and valor < orden["valor_revision"]:
+            return error_presupuesto(
+                numero, "El total a cobrar no puede ser menor que la revisión ya pagada"
+            )
+        motivo = request.form.get("motivo_ajuste", "").strip()[:100]
+        conn = db()
+        with conn:
+            conn.execute(
+                "UPDATE ordenes SET total_ajustado = ?, motivo_ajuste = ? "
+                "WHERE numero_orden = ?",
+                (valor, motivo if valor is not None else None, numero),
+            )
+        return redirect(url_for("ver_orden", numero=numero, _anchor="presupuesto"))
+
+    perfiles.registrar(app, db)
+    tecnicos.registrar(app, db)
     inventario.registrar(app, db, Path(ruta_db).parent / "imagenes", presupuesto.faltantes)
 
     @app.errorhandler(413)

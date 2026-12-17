@@ -1,32 +1,13 @@
 {% extends "base.html" %}
 {% block titulo %}{{ r.nombre or 'Nuevo repuesto' }}{% endblock %}
 {% block contenido %}
-<p><a href="{{ url_for('repuestos') }}">← Volver al inventario</a>
-{% if r.id %} · <a class="boton" href="{{ url_for('etiquetas', repuesto_id=r.id) }}">Imprimir etiquetas</a>{% endif %}</p>
+<p>{% if r.id %}<a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}">← Volver a la ficha</a>
+{% else %}<a href="{{ url_for('repuestos') }}">← Volver al inventario</a>{% endif %}</p>
 
-{% if request.args.guardado %}<p class="aviso ok">Guardado.</p>{% endif %}
 {% if errores %}
 <div class="aviso error"><b>No se guardó:</b>
     <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
 </div>
-{% endif %}
-
-{% if r.id %}
-<form method="post" action="{{ url_for('cambiar_stock', repuesto_id=r.id) }}" class="tarjeta taller">
-    <h2>Stock: quedan {{ r.cantidad }}</h2>
-    <div class="rejilla">
-        <label>Movimiento
-            <select name="tipo">
-                <option value="Entrada">Entrada (llegaron)</option>
-                <option value="Salida">Salida (venta o uso)</option>
-                <option value="Conteo">Conteo (hay en total)</option>
-            </select>
-        </label>
-        <label>Cantidad <input type="number" name="cantidad" min="0" required></label>
-        <label>Nota <input type="text" name="nota" maxlength="100" placeholder="Ej: orden 00012"></label>
-    </div>
-    <button class="boton verde">Registrar</button>
-</form>
 {% endif %}
 
 <form method="post" enctype="multipart/form-data" class="tarjeta taller">
@@ -50,8 +31,8 @@
         <label>Stock mínimo <input type="number" name="minimo" min="0" value="{{ r.minimo if r.minimo is defined else '' }}"></label>
         <label>Ubicación <input type="text" name="ubicacion" value="{{ r.ubicacion or '' }}" placeholder="Ej: Estante 3"></label>
         <label>Dimensiones / medidas <input type="text" name="dimensiones" value="{{ r.dimensiones or '' }}"></label>
-        <label class="ancho">Compatible con (modelos / marcas)
-            <input type="text" name="compatibilidad" value="{{ r.compatibilidad or '' }}"></label>
+        <label class="ancho">Sirve para: modelos o marcas compatibles (separados por coma o uno por línea)
+            <textarea name="compatibilidad" rows="4" placeholder="Ej: Mademsa Efficace 10.5, Fensa Premium 8">{{ r.compatibilidad or '' }}</textarea></label>
         <label class="ancho">Descripción <textarea name="descripcion" rows="2">{{ r.descripcion or '' }}</textarea></label>
         <label class="ancho">Imagen <input type="file" name="imagen" accept="image/png,image/jpeg,image/webp"></label>
     </div>
@@ -59,15 +40,4 @@
     <button class="boton verde">Guardar repuesto</button>
 </form>
 
-{% if movimientos %}
-<section class="tarjeta taller">
-    <h2>Últimos movimientos</h2>
-    <table class="listado">
-        <tr><th>Fecha</th><th>Movimiento</th><th>Cambio</th><th>Quedaron</th><th>Nota</th></tr>
-        {% for m in movimientos %}
-        <tr><td>{{ m.fecha | fecha_cl }}</td><td>{{ m.tipo }}</td><td>{{ '%+d' % m.cambio }}</td><td>{{ m.quedan }}</td><td>{{ m.nota }}</td></tr>
-        {% endfor %}
-    </table>
-</section>
-{% endif %}
 {% endblock %}

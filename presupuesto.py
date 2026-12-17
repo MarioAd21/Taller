@@ -36,8 +36,13 @@ def lineas(conn, numero):
     ).fetchall()
 
 
-def totales(filas, abono):
-    """(subtotal, total). Sin nada agregado quedan vacios, como en el papel."""
+def totales(filas, abono, ajustado=None):
+    """(subtotal, total). Sin nada agregado quedan vacios, como en el papel.
+
+    Si se ajusto el precio a mano, ese valor reemplaza a la suma.
+    """
+    if ajustado is not None:
+        return ajustado, max(ajustado - abono, 0)
     if not filas:
         return None, None
     subtotal = sum(f["cantidad"] * f["valor"] for f in filas)

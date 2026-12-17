@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_modelos.html" import modelos %}
 {% block titulo %}{{ 'Por pedir' if por_pedir else 'Repuestos' }}{% endblock %}
 {% block contenido %}
 <section class="tarjeta">
@@ -6,7 +7,8 @@
 
     <div class="no-imprimir">
         <form class="buscador">
-            <label>Buscar <input type="text" name="q" value="{{ q }}" placeholder="Nombre, código o modelo" autofocus></label>
+            <label>Buscar <input type="text" name="q" value="{{ q }}" placeholder="Nombre o código" autofocus></label>
+            <label>Sirve para (modelo / marca) <input type="text" name="modelo" value="{{ modelo }}" placeholder="Ej: Efficace"></label>
             <label>Categoría
                 <select name="categoria">
                     <option value="">Todas</option>
@@ -15,8 +17,10 @@
             </label>
             {% if por_pedir %}<input type="hidden" name="por_pedir" value="1">{% endif %}
             <button class="boton">Buscar</button>
+            {% if not tecnico_actual %}
             <a href="{{ url_for('nuevo_repuesto') }}" class="boton verde">+ Nuevo repuesto</a>
             <a href="{{ url_for('escanear') }}" class="boton">Escanear</a>
+            {% endif %}
         </form>
         <p>
             {% if por_pedir %}
@@ -44,14 +48,15 @@
     {% if repuestos %}
     <table class="listado">
         <thead>
-            <tr><th></th><th>Código</th><th>Nombre</th><th>Categoría</th><th>Ubicación</th><th>Precio</th><th>Quedan</th><th>Mínimo</th></tr>
+            <tr><th></th><th>Código</th><th>Nombre</th><th>Sirve para</th><th>Categoría</th><th>Ubicación</th><th>Precio</th><th>Quedan</th><th>Mínimo</th></tr>
         </thead>
         <tbody>
         {% for r in repuestos %}
             <tr {% if r.cantidad <= r.minimo %}class="falta"{% endif %}>
-                <td>{% if r.imagen %}<img class="mini" src="{{ url_for('imagen_repuesto', nombre=r.imagen) }}" alt="">{% endif %}</td>
+                <td>{% if r.imagen %}<a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}"><img class="mini" src="{{ url_for('imagen_repuesto', nombre=r.imagen) }}" alt="Ver {{ r.nombre }}"></a>{% endif %}</td>
                 <td><a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}">{{ r.codigo }}</a></td>
-                <td>{{ r.nombre }}{% if r.compatibilidad %}<br><small>{{ r.compatibilidad }}</small>{% endif %}</td>
+                <td><a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}">{{ r.nombre }}</a></td>
+                <td class="modelos">{{ modelos(r.compatibilidad, modelo) }}</td>
                 <td>{{ r.categoria }}</td>
                 <td>{{ r.ubicacion }}</td>
                 <td>${{ r.precio | miles }}</td>
@@ -61,7 +66,7 @@
         {% endfor %}
         </tbody>
     </table>
-    {% elif q or categoria %}
+    {% elif q or categoria or modelo %}
         <p class="aviso">No se encontraron repuestos con esos datos.</p>
     {% elif por_pedir %}
         <p class="aviso ok">No hay nada que pedir.</p>

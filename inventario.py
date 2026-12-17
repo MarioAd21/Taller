@@ -1,5 +1,6 @@
 """Inventario de repuestos: catalogo, stock y lista de pedidos."""
 import re
+import unicodedata
 import uuid
 from datetime import date
 from pathlib import Path
@@ -42,6 +43,21 @@ CAMPOS = (
 TIPOS = ("Entrada", "Salida", "Conteo")
 # Solo letras, numeros y guion, y corto para que las barras quepan en la etiqueta.
 CODIGO_VALIDO = re.compile(r"[A-Za-z0-9-]{1,15}")
+
+
+def sin_acentos(texto):
+    """Para buscar "maria" y encontrar "María"."""
+    partes = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in partes if not unicodedata.combining(c)).casefold()
+
+
+def lista_modelos(texto, buscado=""):
+    """Separa los modelos compatibles; los que coinciden con la busqueda van primero."""
+    modelos = [m.strip() for m in re.split(r"[,;\n]", texto or "") if m.strip()]
+    if buscado:
+        clave = sin_acentos(buscado)
+        modelos.sort(key=lambda m: clave not in sin_acentos(m))
+    return modelos
 
 
 def numero(texto):
@@ -130,6 +146,7 @@ def anotar_movimiento(conn, repuesto_id, tipo, cantidad, nota):
 
 def registrar(app, db, carpeta_imagenes, faltantes):
     carpeta_imagenes = Path(carpeta_imagenes)
+    app.add_template_filter(lista_modelos, "modelos")
 
     def buscar(repuesto_id):
         fila = db().execute("SELECT * FROM repuestos WHERE id = ?", (repuesto_id,)).fetchone()
@@ -137,15 +154,18 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             abort(404)
         return dict(fila)
 
+    def formulario(datos, errores=(), codigo=200):
+        return render_template("repuesto.html", r=datos, errores=errores), codigo
+
     def ficha(datos, errores=(), codigo=200):
-        movimientos = []
-        if datos.get("id"):
-            movimientos = db().execute(
-                "SELECT * FROM movimientos WHERE repuesto_id = ? ORDER BY id DESC LIMIT 30",
-                (datos["id"],),
-            ).fetchall()
+        movimientos = db().execute(
+            "SELECT * FROM movimientos WHERE repuesto_id = ? ORDER BY id DESC LIMIT 30",
+            (datos["id"],),
+        ).fetchall()
+        ancho, trazos = barras(datos["codigo"])
         return render_template(
-            "repuesto.html", r=datos, errores=errores, movimientos=movimientos
+            "repuesto_ficha.html", r=datos, errores=errores, movimientos=movimientos,
+            ancho=ancho, trazos=trazos,
         ), codigo
 
     def guardar(repuesto_id=None):
@@ -177,7 +197,7 @@ def registrar(app, db, carpeta_imagenes, faltantes):
 
         if errores:
             intento = {**anterior, **datos, "cantidad_inicial": request.form.get("cantidad", "")}
-            return ficha(intento, errores, 400)
+            return formulario(intento, errores, 400)
 
         if imagen:
             carpeta_imagenes.mkdir(parents=True, exist_ok=True)
@@ -210,6 +230,7 @@ def registrar(app, db, carpeta_imagenes, faltantes):
     def repuestos():
         texto = request.args.get("q", "").strip()
         categoria = request.args.get("categoria", "")
+        modelo = request.args.get("modelo", "").strip()
         por_pedir = "por_pedir" in request.args
         condiciones, valores = [], []
         if texto:
@@ -217,13 +238,18 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             exacto = db().execute(
                 "SELECT id FROM repuestos WHERE codigo = ?", (texto,)
             ).fetchone()
-            if exacto and not categoria and not por_pedir:
+            if exacto and not categoria and not modelo and not por_pedir:
                 return redirect(url_for("ver_repuesto", repuesto_id=exacto["id"]))
             condiciones.append(
                 "instr(sin_acentos(codigo || ' ' || nombre || ' ' || "
                 "coalesce(compatibilidad, '')), sin_acentos(?)) > 0"
             )
             valores.append(texto)
+        if modelo:
+            condiciones.append(
+                "instr(sin_acentos(coalesce(compatibilidad, '')), sin_acentos(?)) > 0"
+            )
+            valores.append(modelo)
         if categoria:
             condiciones.append("categoria = ?")
             valores.append(categoria)
@@ -237,7 +263,7 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             "SELECT COUNT(*) FROM repuestos WHERE cantidad <= minimo"
         ).fetchone()[0]
         return render_template(
-            "repuestos.html", repuestos=lista, q=texto, categoria=categoria,
+            "repuestos.html", repuestos=lista, q=texto, categoria=categoria, modelo=modelo,
             por_pedir=por_pedir, faltan=faltan, comprometidos=faltantes(db()),
         )
 
@@ -245,7 +271,7 @@ def registrar(app, db, carpeta_imagenes, faltantes):
     def nuevo_repuesto():
         if request.method == "POST":
             return guardar()
-        return ficha({"codigo": request.args.get("codigo", "")})
+        return formulario({"codigo": request.args.get("codigo", "")})
 
     @app.route("/repuestos/escanear", methods=["GET", "POST"])
     def escanear():
@@ -283,11 +309,15 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             ancho=ancho, trazos=trazos,
         )
 
-    @app.route("/repuestos/<int:repuesto_id>", methods=["GET", "POST"])
+    @app.route("/repuestos/<int:repuesto_id>")
     def ver_repuesto(repuesto_id):
+        return ficha(buscar(repuesto_id))
+
+    @app.route("/repuestos/<int:repuesto_id>/editar", methods=["GET", "POST"])
+    def editar_repuesto(repuesto_id):
         if request.method == "POST":
             return guardar(repuesto_id)
-        return ficha(buscar(repuesto_id))
+        return formulario(buscar(repuesto_id))
 
     @app.route("/repuestos/<int:repuesto_id>/stock", methods=["POST"])
     def cambiar_stock(repuesto_id):

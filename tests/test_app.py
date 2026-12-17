@@ -1,13 +1,15 @@
 import io
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
 import dinero
 import opciones
+import alertas
 import taller_db
+import tecnicos
 from APP import crear_app, formatear_rut
 
 ORDEN = {
@@ -29,6 +31,7 @@ class PruebasOrdenes(unittest.TestCase):
         self.addCleanup(carpeta.cleanup)
         self.ruta = Path(carpeta.name) / "taller.db"
         self.web = crear_app(self.ruta).test_client()
+        self.web.set_cookie("perfil", "general")
 
     def test_rut(self):
         self.assertEqual(formatear_rut("111111111"), "11.111.111-1")
@@ -143,7 +146,7 @@ class PruebasOrdenes(unittest.TestCase):
         self.assertIn("Correa", self.web.get("/repuestos?q=mademsa").get_data(as_text=True))
 
         # Editar los datos no cambia el stock.
-        editado = self.web.post("/repuestos/1", data={**nuevo, "nombre": "Correa nueva"})
+        editado = self.web.post("/repuestos/1/editar", data={**nuevo, "nombre": "Correa nueva"})
         self.assertEqual(editado.status_code, 302)
         self.assertIn("quedan 0", self.web.get("/repuestos/1").get_data(as_text=True))
 
@@ -252,10 +255,12 @@ class PruebasOrdenes(unittest.TestCase):
             ruta = Path(carpeta) / "nueva.db"
             with mock.patch.object(opciones, "PRIMER_NUMERO", 10000):
                 web = crear_app(ruta).test_client()
+                web.set_cookie("perfil", "general")
                 self.assertEqual(web.post("/orden/nueva", data=ORDEN).location,
                                  "/orden/10000?nueva=1")
                 # Al reiniciar el programa sigue, no vuelve a empezar.
                 web = crear_app(ruta).test_client()
+                web.set_cookie("perfil", "general")
                 self.assertEqual(web.post("/orden/nueva", data=ORDEN).location,
                                  "/orden/10001?nueva=1")
 
@@ -304,6 +309,178 @@ class PruebasOrdenes(unittest.TestCase):
         despues = self.web.get("/orden/1").get_data(as_text=True)
         self.assertEqual(despues.count('<article class="papel">'), 1)
         self.assertNotIn("imprimir.js", despues)
+
+    def test_buscar_repuesto_por_modelo(self):
+        for codigo, modelos in (("A1", "Mademsa Efficace, Fensa Premium"), ("B2", "Splendid 7L")):
+            self.web.post("/repuestos/nuevo", data={
+                "codigo": codigo, "nombre": "Pieza " + codigo, "categoria": "Lavadora",
+                "compatibilidad": modelos})
+        pagina = self.web.get("/repuestos?modelo=premium").get_data(as_text=True)
+        self.assertIn('<span class="modelo">Fensa Premium</span>', pagina)
+        self.assertNotIn("Pieza B2", pagina)
+        self.assertIn("No se encontraron",
+                      self.web.get("/repuestos?modelo=zzz").get_data(as_text=True))
+
+    def test_muchos_modelos_quedan_plegados(self):
+        modelos = ", ".join(f"Modelo {n}" for n in range(30)) + "\nSplendid Último"
+        self.web.post("/repuestos/nuevo", data={
+            "codigo": "A1", "nombre": "Pieza", "categoria": "Lavadora", "compatibilidad": modelos})
+        pagina = self.web.get("/repuestos").get_data(as_text=True)
+        self.assertIn("+28 más", pagina)
+        # El modelo buscado queda a la vista aunque sea el ultimo de la lista.
+        filtrada = self.web.get("/repuestos?modelo=ultimo").get_data(as_text=True)
+        self.assertLess(filtrada.index("Splendid Último</span>"), filtrada.index("+28 más"))
+
+    def test_ficha_de_repuesto(self):
+        self.web.post("/repuestos/nuevo", data={
+            "codigo": "A1", "nombre": "Pieza", "categoria": "Lavadora", "precio": "9000",
+            "descripcion": "Texto de la pieza", "compatibilidad": "Fensa Premium"})
+        ficha = self.web.get("/repuestos/1").get_data(as_text=True)
+        for texto in ("$9.000", "Texto de la pieza", "Fensa Premium", 'aria-label="A1"',
+                      "Sin foto", "Editar datos"):
+            self.assertIn(texto, ficha)
+        editar = self.web.get("/repuestos/1/editar").get_data(as_text=True)
+        self.assertIn('name="descripcion"', editar)
+        self.assertNotIn('name="tipo"', editar)
+
+    def test_pago_semanal_y_filtro_por_tecnico(self):
+        for numero in (1, 2, 3):
+            self.web.post("/orden/nueva", data=ORDEN)
+            self.web.post(f"/orden/{numero}/lineas",
+                          data={"descripcion": "Mano de obra", "cantidad": "1", "valor": "40000"})
+
+        self.web.post("/repuestos/nuevo", data={
+            "codigo": "A1", "nombre": "Bomba", "categoria": "Lavadora",
+            "precio": "22000", "cantidad": "5"})
+        self.web.post("/orden/1/lineas", data={"codigo": "A1", "cantidad": "2"})
+
+        def estado(numero, nuevo, version, tecnico="Edison Perez"):
+            self.assertEqual(self.web.post(f"/orden/{numero}/taller", data={
+                "version": version, "estado": nuevo, "tecnico": tecnico}).status_code, 302)
+
+        estado(1, "Reparada", "0")
+        estado(1, "Entregada", "1")          # no se paga dos veces
+        estado(2, "Rechazada", "0")          # solo la revision
+        estado(3, "En reparación", "0")      # todavia no cuenta
+        datos = {"porcentaje_0": "0", "porcentaje_1": "50", "porcentaje_2": "0"}
+        self.assertEqual(self.web.post("/tecnicos/porcentajes", data=datos).status_code, 302)
+        self.assertEqual(self.web.post("/tecnicos/porcentajes",
+                                       data={**datos, "porcentaje_0": "101"}).status_code, 400)
+
+        conn = taller_db.conectar(self.ruta)
+        try:
+            edison = tecnicos.semana(conn, date.today())["tecnicos"]["Edison Perez"]
+            pasada = tecnicos.semana(conn, date.today() - timedelta(days=7))
+        finally:
+            conn.close()
+        self.assertEqual(edison["reparadas"], 1)
+        # Orden 1: 40.000 + 44.000 en repuestos. Orden 2 rechazada: solo la revision.
+        self.assertEqual(edison["total"], 84000 + 15000)
+        self.assertEqual(edison["repuestos"], 44000)
+        self.assertEqual(edison["queda"], 40000 + 15000)
+        self.assertEqual(edison["pago"], 27500)
+        self.assertEqual(pasada["tecnicos"]["Edison Perez"]["pago"], 0)
+        for consulta in ("", "?semana=xx", "?semana=0001-01-01", "?semana=9999-12-31"):
+            self.assertEqual(self.web.get("/tecnicos" + consulta).status_code, 200, consulta)
+
+        solo = self.web.get("/tecnicos?tecnico=Cristian+Gomez").get_data(as_text=True)
+        self.assertIn("Cristian Gomez no tiene trabajos", solo)
+        self.assertNotIn("Edison Perez · le corresponde", solo)
+        uno = self.web.get("/tecnicos?tecnico=Edison+Perez").get_data(as_text=True)
+        self.assertIn("Edison Perez · le corresponde $27.500", uno)
+
+        filtrada = self.web.get("/ordenes?tecnico=Edison+Perez").get_data(as_text=True)
+        self.assertIn("/orden/1", filtrada)
+        otra = self.web.get("/ordenes?tecnico=Cristian+Gomez").get_data(as_text=True)
+        self.assertIn("No se encontraron", otra)
+
+    def test_precio_ajustado(self):
+        self.web.post("/orden/nueva", data=ORDEN)
+        self.web.post("/orden/1/lineas",
+                      data={"descripcion": "Cambio de bomba", "cantidad": "1", "valor": "99000"})
+        rechazo = self.web.post("/orden/1/ajuste", data={"total_ajustado": "100"})
+        self.assertEqual(rechazo.status_code, 400)
+        self.web.post("/orden/1/ajuste",
+                      data={"total_ajustado": "80.000", "motivo_ajuste": "cliente frecuente"})
+        pagina = self.web.get("/orden/1").get_data(as_text=True)
+        papel = pagina[pagina.index('<article class="papel">'):]
+        self.assertIn("80.000", papel)
+        self.assertIn("Cambio de bomba", papel)
+        self.assertNotIn("99.000", papel)
+        self.assertNotIn("cliente frecuente", papel)
+
+        self.web.post("/orden/1/taller", data={
+            "version": "0", "estado": "Reparada", "tecnico": "Edison Perez"})
+        conn = taller_db.conectar(self.ruta)
+        try:
+            edison = tecnicos.semana(conn, date.today())["tecnicos"]["Edison Perez"]
+        finally:
+            conn.close()
+        self.assertEqual(edison["total"], 80000)
+
+        self.web.post("/orden/1/ajuste", data={"total_ajustado": ""})
+        self.assertIn("99.000", self.web.get("/orden/1").get_data(as_text=True))
+
+    def test_avisos_de_atraso(self):
+        def recibida_hace(dias):
+            fecha = (date.today() - timedelta(days=dias)).isoformat()
+            self.web.post("/orden/nueva", data={**ORDEN, "fecha": fecha})
+
+        for dias in (0, 2, 9):
+            recibida_hace(dias)
+        conn = taller_db.conectar(self.ruta)
+        try:
+            lista = alertas.atrasadas(conn)
+        finally:
+            conn.close()
+        self.assertEqual([(o["numero_orden"], o["dias"], o["alerta"]) for o in lista],
+                         [(3, 9, "urgente"), (2, 2, "atencion")])
+
+        inicio = self.web.get("/").get_data(as_text=True)
+        self.assertIn("2 atrasadas", inicio)
+        self.assertIn("Falta revisar", inicio)
+        filtradas = self.web.get("/ordenes?atrasadas=1").get_data(as_text=True)
+        self.assertNotIn('href="/orden/1"', filtradas)
+        self.assertIn('href="/orden/3"', filtradas)
+
+        # Al cambiar de estado la cuenta vuelve a cero.
+        self.web.post("/orden/3/taller", data={"version": "0", "estado": "En revisión"})
+        self.assertIn("1 atrasada<", self.web.get("/").get_data(as_text=True))
+
+    def test_vista_de_tecnico(self):
+        for _ in range(3):
+            self.web.post("/orden/nueva", data=ORDEN)
+        self.web.post("/orden/1/taller", data={"version": "0", "estado": "En revisión",
+                                               "tecnico": "Edison Perez"})
+        self.web.post("/orden/2/taller", data={"version": "0", "estado": "En revisión",
+                                               "tecnico": "Cristian Gomez"})
+        self.web.delete_cookie("perfil")
+        self.assertEqual(self.web.get("/").location, "/entrar")
+        self.assertIn("¿Qué técnico eres?",
+                      self.web.get("/entrar?tecnico=1").get_data(as_text=True))
+        self.assertEqual(self.web.post("/entrar", data={"perfil": "t1"}).location, "/mis-ordenes")
+
+        mias = self.web.get("/mis-ordenes").get_data(as_text=True)
+        self.assertIn('href="/orden/1"', mias)
+        self.assertIn('href="/orden/3"', mias)
+        self.assertNotIn('href="/orden/2"', mias)
+        for ajena in ("/", "/ordenes", "/tecnicos", "/orden/nueva", "/orden/2",
+                      "/repuestos/nuevo", "/api/cliente/111111111"):
+            self.assertEqual(self.web.get(ajena).location, "/mis-ordenes", ajena)
+        self.assertEqual(self.web.post("/orden/1/ajuste", data={"total_ajustado": "1"}).location,
+                         "/mis-ordenes")
+        hoja = self.web.get("/orden/3").get_data(as_text=True)
+        self.assertNotIn('name="total_ajustado"', hoja)
+
+        # Al guardar una libre queda a su nombre, aunque el formulario diga otro.
+        self.web.post("/orden/3/taller", data={"version": "0", "estado": "En revisión",
+                                               "tecnico": "Nector Ruminot"})
+        conn = taller_db.conectar(self.ruta)
+        try:
+            fila = conn.execute("SELECT tecnico FROM ordenes WHERE numero_orden = 3").fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(fila["tecnico"], "Edison Perez")
 
 
 if __name__ == "__main__":

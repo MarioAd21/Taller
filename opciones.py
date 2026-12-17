@@ -44,3 +44,17 @@ CONTADORES = {
     "Reparada": ("Reparadas, por entregar", "verde"),
     "Entregada": ("Entregadas", "gris"),
 }
+
+# Dias que puede estar una orden en cada estado antes de avisar, y que hay que hacer.
+# Cambie los numeros segun el ritmo del taller.
+PLAZOS = {
+    "Recibida": (2, "Falta revisar"),
+    "En revisión": (3, "Terminar la revisión"),
+    "Revisada": (2, "Falta el presupuesto"),
+    "Presupuestada": (3, "Llamar al cliente"),
+    "Aprobada": (3, "Falta comenzar la reparación"),
+    "Rechazada": (15, "Avisar que retire"),
+    "Esperando repuesto": (7, "Revisar el pedido del repuesto"),
+    "En reparación": (5, "Terminar la reparación"),
+    "Reparada": (15, "Avisar que retire"),
+}

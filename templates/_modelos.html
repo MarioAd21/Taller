@@ -1,0 +1,11 @@
+{# Muestra 3 modelos y deja el resto plegado, para que la tabla no crezca. #}
+{% macro modelos(texto, buscado="") %}
+{% set lista = texto | modelos(buscado) %}
+{% for m in lista[:3] %}<span class="modelo">{{ m }}</span>{% else %}<small>Sin indicar</small>{% endfor %}
+{% if lista|length > 3 %}
+<details class="mas">
+    <summary>+{{ lista|length - 3 }} más</summary>
+    <div>{% for m in lista[3:] %}<span class="modelo">{{ m }}</span>{% endfor %}</div>
+</details>
+{% endif %}
+{% endmacro %}

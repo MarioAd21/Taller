@@ -1,6 +1,6 @@
 <table class="listado">
     <thead>
-        <tr><th>Nº</th><th>Fecha</th><th>Cliente</th><th>Celular</th><th>Artefacto</th><th>Estado</th></tr>
+        <tr><th>Nº</th><th>Fecha</th><th>Cliente</th><th>Celular</th><th>Artefacto</th><th>Técnico</th><th>Estado</th><th>Días así</th></tr>
     </thead>
     <tbody>
     {% for o in ordenes %}
@@ -10,7 +10,9 @@
             <td>{{ o.nombre }}</td>
             <td>{{ o.celular }}</td>
             <td>{{ o.producto }} {{ o.marca_modelo }}</td>
+            <td>{{ o.tecnico or '—' }}</td>
             <td><span class="chip {{ opciones.CONTADORES.get(o.estado, ('', 'celeste'))[1] }}">{{ o.estado }}</span></td>
+            <td>{% if o.estado == 'Entregada' %}—{% else %}<span class="dias {{ o.alerta }}">{{ o.dias }} {{ 'día' if o.dias == 1 else 'días' }}</span>{% if o.aviso %}<br><small>{{ o.aviso }}</small>{% endif %}{% endif %}</td>
         </tr>
     {% endfor %}
     </tbody>

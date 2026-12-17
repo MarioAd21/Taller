@@ -19,7 +19,13 @@
 {% set partes = (datos.get('fecha') or '').split('-') %}
 {% set dia_mes_ano = [partes[2], partes[1], partes[0][2:]] if partes|length == 3 else ['', '', ''] %}
 
-<article class="papel">
+{# trabajar=True: el tecnico y el presupuesto se llenan sobre la misma hoja (solo pantalla). #}
+<article class="papel{% if trabajar %} editable{% endif %}">
+    {% if trabajar and errores %}
+    <div class="error-hoja"><b>No se guardó:</b>
+        <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
     <header class="cabecera">
         <div class="empresa">
             <div class="marcas">
@@ -58,7 +64,13 @@
                     <td class="dato">{% for p in (paso.tecnico or '').split() %}{{ p[0] }}{% endfor %}</td>
                 </tr>
                 {% endfor %}
-                {% for _ in range(4 - (pasos or [])|length) %}<tr><td></td><td></td><td></td><td></td><td></td></tr>{% endfor %}
+                {% if trabajar %}
+                <tr class="cambiar-estado"><td colspan="5"><label>Cambiar estado a
+                    <select name="estado" form="f-taller">
+                        {% for e in opciones.ESTADOS %}<option {% if e == datos.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}
+                    </select></label></td></tr>
+                {% endif %}
+                {% for _ in range(4 - (pasos or [])|length - (1 if trabajar else 0)) %}<tr><td></td><td></td><td></td><td></td><td></td></tr>{% endfor %}
             </table>
         </div>
     </header>
@@ -116,12 +128,19 @@
                 {% else %}<span class="dato">{{ datos.reclamo }}</span>{% endif %}
             </td>
         </tr>
-        <tr><td colspan="2" rowspan="2" class="largo"><label>DIAGNOSTICO TECNICO</label> <span class="dato">{{ datos.get('diagnostico') or '' }}</span></td><th>BOLETA / FACTURA</th></tr>
-        <tr><td rowspan="2">{{ texto('boleta', largo=20) }}</td></tr>
-        <tr><td colspan="2" class="largo"><label>SOLUCION</label> <span class="dato">{{ datos.get('solucion') or '' }}</span></td></tr>
+        <tr><td colspan="2" rowspan="2" class="largo"><label>DIAGNOSTICO TECNICO</label> {% if trabajar -%}
+            <textarea name="diagnostico" form="f-taller" rows="2" maxlength="220" aria-label="diagnóstico técnico">{{ datos.get('diagnostico') or '' }}</textarea>
+            {%- else %}<span class="dato">{{ datos.get('diagnostico') or '' }}</span>{% endif %}</td><th>BOLETA / FACTURA</th></tr>
+        <tr><td rowspan="2">{% if trabajar -%}
+            <input type="text" name="boleta" form="f-taller" value="{{ datos.get('boleta') or '' }}" maxlength="20" aria-label="boleta o factura">
+            {%- else %}{{ texto('boleta', largo=20) }}{% endif %}</td></tr>
+        <tr><td colspan="2" class="largo"><label>SOLUCION</label> {% if trabajar -%}
+            <textarea name="solucion" form="f-taller" rows="2" maxlength="130" aria-label="solución">{{ datos.get('solucion') or '' }}</textarea>
+            {%- else %}<span class="dato">{{ datos.get('solucion') or '' }}</span>{% endif %}</td></tr>
     </table>
 
-    <table class="detalle">
+    {% if trabajar and datos.get('error_linea') %}<p class="error-hoja">{{ datos.error_linea }}</p>{% endif %}
+    <table class="detalle" {% if trabajar %}id="presupuesto"{% endif %}>
         <colgroup>
             {% for _ in range(9) %}<col class="marca-col">{% endfor %}
             <col class="uc"><col class="cant"><col><col class="plata"><col class="plata">
@@ -130,16 +149,40 @@
         {% set filas = lineas or [] %}
         {% for l in filas %}
         <tr>{% for _ in range(10) %}<td></td>{% endfor %}
-            <td class="dato centro">{{ l.cantidad }}</td><td class="dato">{{ l.descripcion }}</td>
-            <td class="dato monto">{{ l.valor | miles }}</td><td class="dato monto">{{ (l.cantidad * l.valor) | miles }}</td></tr>
+            <td class="dato centro">{{ l.cantidad }}</td>
+            <td class="dato">{{ l.descripcion }}
+                {%- if trabajar and l.repuesto_id and not l.descontado and l.stock < l.cantidad %} <b class="pedir">hay {{ l.stock }}: pedir</b>{% endif %}</td>
+            {# Con precio ajustado, en la hoja del cliente los valores por linea no cuadrarian. #}
+            {% if not trabajar and datos.get('total_ajustado') is number %}<td></td><td></td></tr>
+            {% else %}<td class="dato monto">{{ l.valor | miles }}</td><td class="dato monto">{{ (l.cantidad * l.valor) | miles }}
+                {%- if trabajar and not usados %} <button class="quitar" form="f-quitar-{{ l.id }}" title="Quitar" aria-label="Quitar {{ l.descripcion }}">×</button>{% endif %}</td></tr>
+            {% endif %}
         {% endfor %}
-        {% for _ in range(7 - filas|length) %}<tr>{% for _ in range(14) %}<td></td>{% endfor %}</tr>{% endfor %}
+        {% set agregando = trabajar and not usados %}
+        {% if agregando %}
+        <tr class="agregar"><td colspan="10">+ Repuesto</td>
+            <td><input type="number" name="cantidad" form="f-repuesto" min="1" value="1" required aria-label="cantidad de repuesto"></td>
+            <td><input type="text" name="codigo" form="f-repuesto" list="catalogo" required autocomplete="off" placeholder="Escanee o busque" aria-label="código del repuesto"></td>
+            <td colspan="2"><button form="f-repuesto">Agregar</button></td></tr>
+        <tr class="agregar"><td colspan="10">+ Otro cobro</td>
+            <td><input type="number" name="cantidad" form="f-cobro" min="1" value="1" required aria-label="cantidad del cobro"></td>
+            <td><input type="text" name="descripcion" form="f-cobro" maxlength="60" required placeholder="Mano de obra u otro" aria-label="descripción del cobro"></td>
+            <td><input type="text" name="valor" form="f-cobro" inputmode="numeric" required placeholder="Valor" aria-label="valor del cobro"></td>
+            <td><button form="f-cobro">Agregar</button></td></tr>
+        {% endif %}
+        {% for _ in range(7 - filas|length - (2 if agregando else 0)) %}<tr>{% for _ in range(14) %}<td></td>{% endfor %}</tr>{% endfor %}
     </table>
 
     <div class="cierre">
         <div class="tecnico">
             <div class="oscuro">NOMBRE DEL TECNICO</div>
-            <div class="valor">{{ lista('tecnico', opciones.TECNICOS) }}</div>
+            <div class="valor">{% if trabajar %}
+                <select name="tecnico" form="f-taller" aria-label="técnico">
+                    {% if tecnico_actual %}<option selected>{{ tecnico_actual }}</option>
+                    {% else %}<option value="">Sin asignar</option>
+                    {% for t in opciones.TECNICOS %}<option {% if t == datos.tecnico %}selected{% endif %}>{{ t }}</option>{% endfor %}{% endif %}
+                </select>
+            {% else %}{{ lista('tecnico', opciones.TECNICOS) }}{% endif %}</div>
         </div>
         <table class="totales">
             <tr><th>SUB TOTAL</th><td class="signo">$</td>
@@ -151,6 +194,14 @@
                 </td></tr>
             <tr><th>TOTAL</th><td class="signo">$</td>
                 <td class="monto dato">{{ total | miles if total is number else '' }}</td></tr>
+            {% if trabajar and not tecnico_actual %}
+            <tr class="interno"><th>PRECIO FINAL <small>(opcional)</small></th><td class="signo">$</td>
+                <td><input type="text" name="total_ajustado" form="f-ajuste" inputmode="numeric" aria-label="total final a cobrar"
+                           placeholder="{{ suma | miles if suma else '' }}" value="{{ datos.total_ajustado if datos.total_ajustado is not none else '' }}"></td></tr>
+            <tr class="interno"><th>MOTIVO <small>(interno)</small></th>
+                <td colspan="2"><input type="text" name="motivo_ajuste" form="f-ajuste" maxlength="100" aria-label="motivo del ajuste" value="{{ datos.motivo_ajuste or '' }}"></td></tr>
+            <tr class="interno"><td colspan="3"><button form="f-ajuste">Guardar precio</button></td></tr>
+            {% endif %}
         </table>
     </div>
 
@@ -164,7 +215,9 @@
         <li>EL PRESENTE CONTRATO-RECIBO SE CELEBRA EN DUPLICADO, DECLARANDO <b>"EL CLIENTE"</b>, RECIBIR EN ESTE ACTO UN EJEMPLAR.</li>
     </ol>
 
-    <div class="estado-artefacto"><b>ESTADO DEL ARTEFACTO</b><span class="dato">{{ datos.get('estado_artefacto') or '' }}</span></div>
+    <div class="estado-artefacto"><b>ESTADO DEL ARTEFACTO</b>{% if trabajar -%}
+        <input type="text" name="estado_artefacto" form="f-taller" value="{{ datos.get('estado_artefacto') or '' }}" maxlength="100" aria-label="estado del artefacto">
+        {%- else %}<span class="dato">{{ datos.get('estado_artefacto') or '' }}</span>{% endif %}</div>
     <div class="linea-larga"></div>
     <p class="aviso-copia">PRESENTE ESTA COPIA PARA RETIRAR SU ARTEFACTO</p>
 
@@ -174,4 +227,7 @@
         <div><span></span>RECIBI CONFORME DEL CLIENTE</div>
         <div class="cedula"><span></span>CED. I. Nº</div>
     </div>
+    {% if trabajar %}
+    <div class="guardar-hoja"><button form="f-taller">Guardar cambios</button></div>
+    {% endif %}
 </article>
