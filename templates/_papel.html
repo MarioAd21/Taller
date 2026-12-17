@@ -151,6 +151,7 @@
         <tr>{% for _ in range(10) %}<td></td>{% endfor %}
             <td class="dato centro">{{ l.cantidad }}</td>
             <td class="dato">{{ l.descripcion }}
+                {%- if trabajar and l.ubicacion %} <small class="donde">[{{ l.ubicacion }}]</small>{% endif %}
                 {%- if trabajar and l.repuesto_id and not l.descontado and l.stock < l.cantidad %} <b class="pedir">hay {{ l.stock }}: pedir</b>{% endif %}</td>
             {# Con precio ajustado, en la hoja del cliente los valores por linea no cuadrarian. #}
             {% if not trabajar and datos.get('total_ajustado') is number %}<td></td><td></td></tr>

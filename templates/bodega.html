@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Bodega{% endblock %}
+{% macro tabla(lista) %}
+<table class="listado">
+    <tr><th>Código</th><th>Nombre</th><th>Sirve para</th><th>Quedan</th></tr>
+    {% for r in lista %}
+    <tr {% if r.cantidad <= r.minimo %}class="falta"{% endif %}>
+        <td><a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}">{{ r.codigo }}</a></td>
+        <td>{{ r.nombre }}</td>
+        <td>{{ (r.compatibilidad or '') | truncate(60) }}</td>
+        <td><b>{{ r.cantidad }}</b></td>
+    </tr>
+    {% endfor %}
+</table>
+{% endmacro %}
+{% block contenido %}
+<section class="tarjeta">
+    <h1>Bodega</h1>
+    <p class="no-imprimir"><a href="{{ url_for('repuestos') }}">← Volver al inventario</a> ·
+        <button class="boton" onclick="window.print()">Imprimir</button></p>
+    {% if grupos %}
+    <p class="pestanas no-imprimir">
+        {% for u, lista in grupos %}<a href="#lugar-{{ loop.index }}">{{ u }} ({{ lista|length }})</a>{% endfor %}
+    </p>
+    {% endif %}
+    {% for u, lista in grupos %}
+    <h2 class="seccion" id="lugar-{{ loop.index }}">{{ u }}</h2>
+    {{ tabla(lista) }}
+    {% endfor %}
+    {% if sueltos %}
+    <h2 class="seccion">Sin lugar asignado ({{ sueltos|length }})</h2>
+    {{ tabla(sueltos) }}
+    {% endif %}
+    {% if not grupos and not sueltos %}<p>Todavía no hay repuestos.</p>{% endif %}
+</section>
+{% endblock %}

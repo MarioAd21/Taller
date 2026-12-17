@@ -34,6 +34,13 @@ CREATE TABLE IF NOT EXISTS movimientos (
     quedan INTEGER NOT NULL,
     nota TEXT
 );
+
+-- Fotos adicionales; la principal queda en repuestos.imagen.
+CREATE TABLE IF NOT EXISTS fotos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repuesto_id INTEGER NOT NULL REFERENCES repuestos(id),
+    archivo TEXT NOT NULL
+);
 """
 
 CAMPOS = (
@@ -70,6 +77,7 @@ def numero(texto):
 
 def leer_repuesto(form):
     datos = {c: form.get(c, "").strip() for c in CAMPOS}
+    datos["ubicacion"] = ", ".join(form.getlist("ubicacion"))
     errores = [
         f"Falta: {nombre}"
         for c, nombre in (("nombre", "Nombre"), ("categoria", "Categoría"))
@@ -86,6 +94,43 @@ def leer_repuesto(form):
         else:
             datos[campo] = valor
     return datos, errores
+
+
+def separar_lugares(texto):
+    """Un repuesto puede estar en varios lugares, separados por coma."""
+    partes = (" ".join(p.split()) for p in re.split(r"[,;\n]", texto or ""))
+    return [p for p in partes if p]
+
+
+def lugares(conn):
+    """Lugares de la bodega que ya tienen algun repuesto, en orden natural."""
+    todos = {}
+    for fila in conn.execute("SELECT ubicacion FROM repuestos"):
+        for lugar in separar_lugares(fila["ubicacion"]):
+            todos.setdefault(sin_acentos(lugar), lugar)
+    # "Estante 2" va antes que "Estante 10".
+    return [
+        todos[clave] for clave in sorted(
+            todos, key=lambda t: [int(x) if x.isdigit() else x for x in re.split(r"([0-9]+)", t)]
+        )
+    ]
+
+
+def ordenar_lugares(conn, texto):
+    """Sin repetidos y, si el lugar ya existe, escrito igual que antes."""
+    existentes = {sin_acentos(u): u for u in lugares(conn)}
+    propios = {}
+    for lugar in separar_lugares(texto):
+        clave = sin_acentos(lugar)
+        propios.setdefault(clave, existentes.get(clave, lugar))
+    return ", ".join(propios.values())
+
+
+def esta_en(repuesto, lugar, completo):
+    """True si el repuesto esta en ese lugar (o en uno que contenga el texto)."""
+    buscado = sin_acentos(lugar)
+    claves = [sin_acentos(u) for u in separar_lugares(repuesto["ubicacion"])]
+    return buscado in claves if completo else any(buscado in c for c in claves)
 
 
 def codigo_libre(conn):
@@ -147,6 +192,7 @@ def anotar_movimiento(conn, repuesto_id, tipo, cantidad, nota):
 def registrar(app, db, carpeta_imagenes, faltantes):
     carpeta_imagenes = Path(carpeta_imagenes)
     app.add_template_filter(lista_modelos, "modelos")
+    app.add_template_filter(separar_lugares, "lugares")
 
     def buscar(repuesto_id):
         fila = db().execute("SELECT * FROM repuestos WHERE id = ?", (repuesto_id,)).fetchone()
@@ -154,8 +200,20 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             abort(404)
         return dict(fila)
 
+    def fotos_de(repuesto):
+        """Nombres de archivo de todas sus fotos, la principal primero."""
+        if not repuesto.get("id"):
+            return []
+        otras = db().execute(
+            "SELECT archivo FROM fotos WHERE repuesto_id = ? ORDER BY id", (repuesto["id"],)
+        )
+        return [a for a in [repuesto.get("imagen")] if a] + [f["archivo"] for f in otras]
+
     def formulario(datos, errores=(), codigo=200):
-        return render_template("repuesto.html", r=datos, errores=errores), codigo
+        return render_template(
+            "repuesto.html", r=datos, errores=errores, lugares=lugares(db()),
+            fotos=fotos_de(datos),
+        ), codigo
 
     def ficha(datos, errores=(), codigo=200):
         movimientos = db().execute(
@@ -164,7 +222,7 @@ def registrar(app, db, carpeta_imagenes, faltantes):
         ).fetchall()
         ancho, trazos = barras(datos["codigo"])
         return render_template(
-            "repuesto_ficha.html", r=datos, errores=errores, movimientos=movimientos,
+            "repuesto_ficha.html", r=datos, errores=errores, movimientos=movimientos, fotos=fotos_de(datos),
             ancho=ancho, trazos=trazos,
         ), codigo
 
@@ -172,6 +230,7 @@ def registrar(app, db, carpeta_imagenes, faltantes):
         """Crea o modifica un repuesto con lo que llego en el formulario."""
         anterior = buscar(repuesto_id) if repuesto_id else {}
         datos, errores = leer_repuesto(request.form)
+        datos["ubicacion"] = ordenar_lugares(db(), datos["ubicacion"])
 
         inicial = 0
         if not repuesto_id:
@@ -179,15 +238,16 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             if inicial is None:
                 errores.append("Cantidad: escriba solo números")
 
-        imagen = None
-        archivo = request.files.get("imagen")
-        if archivo and archivo.filename:
+        nuevas = []
+        for archivo in request.files.getlist("imagen"):
+            if not archivo.filename:
+                continue
             contenido = archivo.read()
             extension = extension_imagen(contenido)
             if extension:
-                imagen = uuid.uuid4().hex + extension
+                nuevas.append((uuid.uuid4().hex + extension, contenido))
             else:
-                errores.append("La imagen debe ser PNG, JPG o WEBP")
+                errores.append(f"«{archivo.filename}»: la foto debe ser PNG, JPG o WEBP")
 
         repetido = db().execute(
             "SELECT id FROM repuestos WHERE codigo = ?", (datos["codigo"],)
@@ -199,10 +259,14 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             intento = {**anterior, **datos, "cantidad_inicial": request.form.get("cantidad", "")}
             return formulario(intento, errores, 400)
 
-        if imagen:
+        for nombre, contenido in nuevas:
             carpeta_imagenes.mkdir(parents=True, exist_ok=True)
-            (carpeta_imagenes / imagen).write_bytes(contenido)
-        valores = {**datos, **({"imagen": imagen} if imagen else {})}
+            (carpeta_imagenes / nombre).write_bytes(contenido)
+        nombres = [nombre for nombre, _ in nuevas]
+        valores = dict(datos)
+        # Sin foto principal, la primera que se sube pasa a serlo.
+        if nombres and not anterior.get("imagen"):
+            valores["imagen"] = nombres.pop(0)
 
         conn = db()
         with conn:
@@ -222,6 +286,10 @@ def registrar(app, db, carpeta_imagenes, faltantes):
                     f"INSERT INTO repuestos ({columnas}) VALUES ({marcas})",
                     list(valores.values()),
                 ).lastrowid
+            conn.executemany(
+                "INSERT INTO fotos (repuesto_id, archivo) VALUES (?, ?)",
+                [(repuesto_id, nombre) for nombre in nombres],
+            )
         if inicial:
             mover_stock(conn, repuesto_id, "Entrada", inicial, "Stock inicial")
         return redirect(url_for("ver_repuesto", repuesto_id=repuesto_id, guardado=1))
@@ -231,6 +299,7 @@ def registrar(app, db, carpeta_imagenes, faltantes):
         texto = request.args.get("q", "").strip()
         categoria = request.args.get("categoria", "")
         modelo = request.args.get("modelo", "").strip()
+        lugar = " ".join(request.args.get("lugar", "").split())
         por_pedir = "por_pedir" in request.args
         condiciones, valores = [], []
         if texto:
@@ -238,11 +307,11 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             exacto = db().execute(
                 "SELECT id FROM repuestos WHERE codigo = ?", (texto,)
             ).fetchone()
-            if exacto and not categoria and not modelo and not por_pedir:
+            if exacto and not categoria and not modelo and not lugar and not por_pedir:
                 return redirect(url_for("ver_repuesto", repuesto_id=exacto["id"]))
             condiciones.append(
                 "instr(sin_acentos(codigo || ' ' || nombre || ' ' || "
-                "coalesce(compatibilidad, '')), sin_acentos(?)) > 0"
+                "coalesce(compatibilidad, '') || ' ' || coalesce(ubicacion, '')), sin_acentos(?)) > 0"
             )
             valores.append(texto)
         if modelo:
@@ -250,6 +319,16 @@ def registrar(app, db, carpeta_imagenes, faltantes):
                 "instr(sin_acentos(coalesce(compatibilidad, '')), sin_acentos(?)) > 0"
             )
             valores.append(modelo)
+        todos = lugares(db())
+        if lugar:
+            # Un lugar completo busca solo ese ("Estante 1" no trae el "Estante 10").
+            completo = any(sin_acentos(u) == sin_acentos(lugar) for u in todos)
+            ids = [
+                r["id"] for r in db().execute("SELECT id, ubicacion FROM repuestos")
+                if esta_en(r, lugar, completo)
+            ]
+            condiciones.append(f"id IN ({', '.join('?' * len(ids)) or 'NULL'})")
+            valores.extend(ids)
         if categoria:
             condiciones.append("categoria = ?")
             valores.append(categoria)
@@ -264,8 +343,18 @@ def registrar(app, db, carpeta_imagenes, faltantes):
         ).fetchone()[0]
         return render_template(
             "repuestos.html", repuestos=lista, q=texto, categoria=categoria, modelo=modelo,
+            lugar=lugar, lugares=todos,
             por_pedir=por_pedir, faltan=faltan, comprometidos=faltantes(db()),
         )
+
+    @app.route("/repuestos/bodega")
+    def bodega():
+        repuestos = db().execute(
+            "SELECT * FROM repuestos ORDER BY nombre COLLATE NOCASE"
+        ).fetchall()
+        grupos = [(u, [r for r in repuestos if esta_en(r, u, True)]) for u in lugares(db())]
+        sueltos = [r for r in repuestos if not separar_lugares(r["ubicacion"])]
+        return render_template("bodega.html", grupos=grupos, sueltos=sueltos)
 
     @app.route("/repuestos/nuevo", methods=["GET", "POST"])
     def nuevo_repuesto():
@@ -286,13 +375,12 @@ def registrar(app, db, carpeta_imagenes, faltantes):
             ).fetchone()
             if not fila:
                 desconocido = codigo
-            elif modo == "Ver":
-                return redirect(url_for("ver_repuesto", repuesto_id=fila["id"]))
-            elif mover_stock(db(), fila["id"], modo, 1, "Escaneado"):
+            elif modo == "Ver" or mover_stock(db(), fila["id"], modo, 1, "Escaneado"):
                 # Redirigir evita contar dos veces al recargar la pagina.
                 return redirect(url_for("escanear", modo=modo, leido=fila["id"]))
             else:
                 error = f"No quedan unidades de {codigo}"
+                leido = buscar(fila["id"])
         elif request.args.get("leido", type=int):
             leido = buscar(request.args.get("leido", type=int))
         return render_template(
@@ -330,6 +418,31 @@ def registrar(app, db, carpeta_imagenes, faltantes):
         if not mover_stock(db(), repuesto_id, tipo, cantidad, nota):
             return ficha(datos, [f"No alcanza: solo quedan {datos['cantidad']}"], 400)
         return redirect(url_for("ver_repuesto", repuesto_id=repuesto_id, guardado=1))
+
+    @app.route("/repuestos/<int:repuesto_id>/foto", methods=["POST"])
+    def cambiar_foto(repuesto_id):
+        repuesto = buscar(repuesto_id)
+        archivo = request.form.get("archivo", "")
+        accion = request.form.get("accion", "")
+        if archivo not in fotos_de(repuesto) or accion not in ("principal", "quitar"):
+            abort(400)
+        conn = db()
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            resto = [a for a in fotos_de(repuesto) if a != archivo]
+            orden = [archivo, *resto] if accion == "principal" else resto
+            conn.execute(
+                "UPDATE repuestos SET imagen = ? WHERE id = ?",
+                (orden[0] if orden else None, repuesto_id),
+            )
+            conn.execute("DELETE FROM fotos WHERE repuesto_id = ?", (repuesto_id,))
+            conn.executemany(
+                "INSERT INTO fotos (repuesto_id, archivo) VALUES (?, ?)",
+                [(repuesto_id, a) for a in orden[1:]],
+            )
+        if accion == "quitar":
+            (carpeta_imagenes / archivo).unlink(missing_ok=True)
+        return redirect(url_for("editar_repuesto", repuesto_id=repuesto_id, _anchor="fotos"))
 
     @app.route("/imagenes/<nombre>")
     def imagen_repuesto(nombre):

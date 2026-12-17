@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_modelos.html" import modelos %}
+{% from "_lugares.html" import enlaces %}
 {% block titulo %}{{ r.nombre }}{% endblock %}
 {% block contenido %}
 <div class="acciones no-imprimir">
@@ -19,7 +20,15 @@
 <article class="tarjeta taller ficha-repuesto">
     <div class="ficha-foto">
         {% if r.imagen %}
-            <img src="{{ url_for('imagen_repuesto', nombre=r.imagen) }}" alt="{{ r.nombre }}">
+            <img id="foto-grande" src="{{ url_for('imagen_repuesto', nombre=r.imagen) }}" alt="{{ r.nombre }}">
+            {% if fotos|length > 1 %}
+            <div class="miniaturas no-imprimir">
+                {% for a in fotos %}
+                <a href="{{ url_for('imagen_repuesto', nombre=a) }}"><img src="{{ url_for('imagen_repuesto', nombre=a) }}" alt="Foto {{ loop.index }}"></a>
+                {% endfor %}
+            </div>
+            <script src="{{ url_for('static', filename='galeria.js') }}"></script>
+            {% endif %}
         {% else %}
             <div class="sin-foto">Sin foto<br>
                 {% if not tecnico_actual %}<a class="no-imprimir" href="{{ url_for('editar_repuesto', repuesto_id=r.id) }}">Agregar una</a>{% endif %}</div>
@@ -39,7 +48,7 @@
             <dt>Precio de venta</dt><dd>${{ r.precio | miles }}</dd>
             {% if not tecnico_actual %}<dt class="no-imprimir">Precio de costo</dt><dd class="no-imprimir">{{ '$' ~ (r.costo | miles) if r.costo else 'Sin indicar' }}</dd>{% endif %}
             <dt>Categoría</dt><dd>{{ r.categoria }}</dd>
-            <dt>Ubicación</dt><dd>{{ r.ubicacion or 'Sin indicar' }}</dd>
+            <dt>Lugar en bodega</dt><dd>{% if r.ubicacion %}{{ enlaces(r.ubicacion) }}{% else %}Sin indicar{% endif %}</dd>
             <dt>Medidas</dt><dd>{{ r.dimensiones or 'Sin indicar' }}</dd>
             <dt>Sirve para</dt><dd>{{ modelos(r.compatibilidad) }}</dd>
             <dt>Descripción</dt><dd class="largo">{{ r.descripcion or 'Sin descripción' }}</dd>

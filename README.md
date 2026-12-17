@@ -50,6 +50,11 @@ Al abrir se elige **General** o **Técnico** (y cuál). El técnico ve solo sus 
 tienen técnico y la consulta de repuestos, sin dinero ni pagos. No pide clave: ordena la vista,
 no impide que alguien elija General.
 
+## Bodega
+
+Cada repuesto puede tener uno o varios **lugares en bodega** (por ejemplo `Estante A - Repisa 2`). En **Repuestos**
+se busca por lugar, y **Ver bodega** muestra e imprime qué hay en cada uno.
+
 ## Presupuesto
 
 En cada orden se agregan repuestos (escaneando o buscando) y cobros como mano de obra.

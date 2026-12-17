@@ -111,7 +111,7 @@ def leer_formulario(form):
 def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
     app = Flask(__name__)
     app.jinja_env.globals["opciones"] = opciones
-    app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # fotos de repuestos
+    app.config["MAX_CONTENT_LENGTH"] = 40 * 1024 * 1024  # varias fotos de repuestos a la vez
     taller_db.crear(ruta_db)
     app.add_template_filter(miles)
     app.add_template_filter(fecha_cl)
@@ -234,7 +234,7 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
         )
         suma = sum(f["cantidad"] * f["valor"] for f in filas)
         catalogo = db().execute(
-            "SELECT codigo, nombre, cantidad, compatibilidad FROM repuestos ORDER BY nombre"
+            "SELECT codigo, nombre, cantidad, compatibilidad, ubicacion FROM repuestos ORDER BY nombre"
         ).fetchall()
         return render_template(
             "orden_hoja.html", datos=datos, pasos=pasos, errores=errores,
@@ -346,7 +346,7 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
 
     @app.errorhandler(413)
     def archivo_grande(_error):
-        return "La imagen es muy grande (máximo 8 MB). Vuelva atrás y elija otra.", 413
+        return "Las fotos pesan demasiado (máximo 40 MB por vez). Vuelva atrás y suba menos.", 413
 
     @app.route("/api/cliente/<rut>")
     def cliente(rut):

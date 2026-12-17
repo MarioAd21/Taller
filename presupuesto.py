@@ -29,7 +29,7 @@ class ErrorPresupuesto(Exception):
 
 def lineas(conn, numero):
     return conn.execute(
-        "SELECT l.*, r.codigo, r.cantidad AS stock FROM lineas l "
+        "SELECT l.*, r.codigo, r.cantidad AS stock, r.ubicacion FROM lineas l "
         "LEFT JOIN repuestos r ON r.id = l.repuesto_id "
         "WHERE l.numero_orden = ? ORDER BY l.id",
         (numero,),

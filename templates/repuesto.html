@@ -29,15 +29,37 @@
         <label>Cantidad que hay <input type="number" name="cantidad" min="0" value="{{ r.cantidad_inicial or '' }}"></label>
         {% endif %}
         <label>Stock mínimo <input type="number" name="minimo" min="0" value="{{ r.minimo if r.minimo is defined else '' }}"></label>
-        <label>Ubicación <input type="text" name="ubicacion" value="{{ r.ubicacion or '' }}" placeholder="Ej: Estante 3"></label>
+        {% set propios = r.ubicacion | lugares %}
+        <fieldset class="ancho varios-lugares"><legend>Lugar en bodega (uno por casilla)</legend>
+            {% for i in range([3, propios|length + 1] | max) %}
+            <input type="text" name="ubicacion" list="lugares" maxlength="40" autocomplete="off" aria-label="lugar {{ i + 1 }}"
+                   value="{{ propios[i] if i < propios|length else '' }}" placeholder="{{ 'Ej: Estante A - Repisa 2' if i == 0 else 'Otro lugar (opcional)' }}">
+            {% endfor %}
+        </fieldset>
+        <datalist id="lugares">{% for u in lugares %}<option value="{{ u }}">{% endfor %}</datalist>
         <label>Dimensiones / medidas <input type="text" name="dimensiones" value="{{ r.dimensiones or '' }}"></label>
         <label class="ancho">Sirve para: modelos o marcas compatibles (separados por coma o uno por línea)
             <textarea name="compatibilidad" rows="4" placeholder="Ej: Mademsa Efficace 10.5, Fensa Premium 8">{{ r.compatibilidad or '' }}</textarea></label>
         <label class="ancho">Descripción <textarea name="descripcion" rows="2">{{ r.descripcion or '' }}</textarea></label>
-        <label class="ancho">Imagen <input type="file" name="imagen" accept="image/png,image/jpeg,image/webp"></label>
+        <label class="ancho">Fotos (puede elegir varias a la vez) <input type="file" name="imagen" accept="image/png,image/jpeg,image/webp" multiple></label>
     </div>
-    {% if r.imagen %}<p><img class="foto" src="{{ url_for('imagen_repuesto', nombre=r.imagen) }}" alt="{{ r.nombre }}"></p>{% endif %}
     <button class="boton verde">Guardar repuesto</button>
 </form>
 
+{% if fotos %}
+<section class="tarjeta taller" id="fotos">
+    <h2>Fotos guardadas</h2>
+    <div class="galeria">
+        {% for a in fotos %}
+        <form method="post" action="{{ url_for('cambiar_foto', repuesto_id=r.id) }}">
+            <img src="{{ url_for('imagen_repuesto', nombre=a) }}" alt="Foto {{ loop.index }}">
+            <input type="hidden" name="archivo" value="{{ a }}">
+            {% if a == r.imagen %}<small>Principal</small>
+            {% else %}<button class="boton" name="accion" value="principal">Hacer principal</button>{% endif %}
+            <button class="boton rojo" name="accion" value="quitar" onclick="return confirm('¿Borrar esta foto?')">Quitar</button>
+        </form>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 {% endblock %}

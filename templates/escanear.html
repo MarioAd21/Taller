@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_modelos.html" import modelos %}
+{% from "_lugares.html" import enlaces %}
 {% block titulo %}Escanear{% endblock %}
 {% block contenido %}
 <p><a href="{{ url_for('repuestos') }}">← Volver al inventario</a></p>
@@ -15,15 +16,32 @@
         </label>
         <label>Código <input type="text" name="codigo" id="codigo" required autofocus autocomplete="off"></label>
     </div>
-    {% if leido %}<p class="aviso ok"><b>{{ leido.nombre }}</b> ({{ leido.codigo }}): quedan <b>{{ leido.cantidad }}</b></p>
-    <div class="sirve">Sirve para: {{ modelos(leido.compatibilidad) }}</div>{% endif %}
     {% if error %}<p class="aviso error">{{ error }}</p>{% endif %}
     {% if desconocido %}
     <p class="aviso error">No hay ningún repuesto con el código <b>{{ desconocido }}</b>.
         <a href="{{ url_for('nuevo_repuesto', codigo=desconocido) }}">Crearlo</a></p>
     {% endif %}
 </form>
-<script>
-    document.getElementById('modo').addEventListener('change', () => document.getElementById('codigo').focus());
-</script>
+
+{% if leido %}
+<article class="tarjeta taller leido">
+    {% if leido.imagen %}
+        <img src="{{ url_for('imagen_repuesto', nombre=leido.imagen) }}" alt="{{ leido.nombre }}">
+    {% else %}<div class="sin-foto">Sin foto</div>{% endif %}
+    <div class="ficha-datos">
+        <h1><a href="{{ url_for('ver_repuesto', repuesto_id=leido.id) }}">{{ leido.nombre }}</a> <small>{{ leido.codigo }}</small></h1>
+        <p class="{{ 'aviso error' if leido.cantidad <= leido.minimo else 'aviso ok' }}">
+            {% if modo == 'Entrada' and not error %}Se sumó 1 · {% elif modo == 'Salida' and not error %}Se restó 1 · {% endif %}
+            quedan <b>{{ leido.cantidad }}</b></p>
+        <dl>
+            <dt>Precio de venta</dt><dd>${{ leido.precio | miles }}</dd>
+            <dt>Lugar en bodega</dt><dd>{% if leido.ubicacion %}{{ enlaces(leido.ubicacion) }}{% else %}Sin indicar{% endif %}</dd>
+            <dt>Categoría</dt><dd>{{ leido.categoria }}</dd>
+            <dt>Sirve para</dt><dd>{{ modelos(leido.compatibilidad) }}</dd>
+        </dl>
+        <a class="boton" href="{{ url_for('ver_repuesto', repuesto_id=leido.id) }}">Ver todos los detalles →</a>
+    </div>
+</article>
+{% endif %}
+<script src="{{ url_for('static', filename='escanear.js') }}"></script>
 {% endblock %}

@@ -19,7 +19,7 @@
 <form id="f-quitar-{{ l.id }}" method="post" action="{{ url_for('quitar_linea', numero=datos.numero_orden, linea=l.id) }}"></form>
 {% endfor %}
 <datalist id="catalogo">
-    {% for r in catalogo %}<option value="{{ r.codigo }}">{{ r.nombre }} (hay {{ r.cantidad }}){% if r.compatibilidad %} · {{ r.compatibilidad | truncate(60) }}{% endif %}</option>{% endfor %}
+    {% for r in catalogo %}<option value="{{ r.codigo }}">{{ r.nombre }} (hay {{ r.cantidad }}){% if r.ubicacion %} · {{ r.ubicacion }}{% endif %}{% if r.compatibilidad %} · {{ r.compatibilidad | truncate(60) }}{% endif %}</option>{% endfor %}
 </datalist>
 
 <div class="no-imprimir">

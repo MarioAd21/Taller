@@ -176,7 +176,9 @@ class PruebasOrdenes(unittest.TestCase):
         def escanear(modo, codigo="r00001"):
             return self.web.post("/repuestos/escanear", data={"modo": modo, "codigo": codigo})
 
-        self.assertEqual(escanear("Ver").location, "/repuestos/1")
+        visto = self.web.get(escanear("Ver").location).get_data(as_text=True)
+        self.assertIn("quedan <b>", visto)
+        self.assertIn('href="/repuestos/1">Ver todos los detalles', visto)
         self.assertEqual(self.web.get("/repuestos?q=R00001").location, "/repuestos/1")
         self.assertIn("quedan <b>2</b>", self.web.get(escanear("Entrada").location).get_data(as_text=True))
         escanear("Salida")
@@ -481,6 +483,61 @@ class PruebasOrdenes(unittest.TestCase):
         finally:
             conn.close()
         self.assertEqual(fila["tecnico"], "Edison Perez")
+
+    def test_lugar_en_bodega(self):
+        for codigo, lugar in (("A1", "Estante 1"), ("B2", "  estante   1 "),
+                              ("C3", "Estante 10"), ("D4", "Estante 2"), ("E5", "")):
+            self.web.post("/repuestos/nuevo", data={
+                "codigo": codigo, "nombre": "Pieza " + codigo, "categoria": "Lavadora",
+                "ubicacion": lugar})
+        uno = self.web.get("/repuestos?lugar=ESTANTE+1").get_data(as_text=True)
+        self.assertIn("Pieza A1", uno)
+        self.assertIn("Pieza B2", uno)
+        self.assertNotIn("Pieza C3", uno)
+        self.assertIn("Pieza C3", self.web.get("/repuestos?q=estante+10").get_data(as_text=True))
+
+        bodega = self.web.get("/repuestos/bodega").get_data(as_text=True)
+        orden = [bodega.index(t) for t in ('">Estante 1</h2>', '">Estante 2</h2>',
+                                           '">Estante 10</h2>', "Sin lugar asignado (1)")]
+        self.assertEqual(orden, sorted(orden))
+        self.assertNotIn("estante   1", bodega)
+        self.web.set_cookie("perfil", "t0")
+        self.assertEqual(self.web.get("/repuestos/bodega").status_code, 200)
+
+    def test_varios_lugares(self):
+        self.web.post("/repuestos/nuevo", data={
+            "codigo": "A1", "nombre": "Pieza", "categoria": "Lavadora",
+            "ubicacion": ["Estante 1", "Cajón 4", "estante 1", ""]})
+        for lugar in ("estante+1", "cajon+4", "caj"):
+            self.assertIn("A1", self.web.get("/repuestos?lugar=" + lugar).get_data(as_text=True),
+                          lugar)
+        bodega = self.web.get("/repuestos/bodega").get_data(as_text=True)
+        self.assertEqual(bodega.count(">Pieza</td>"), 2)
+        editar = self.web.get("/repuestos/1/editar").get_data(as_text=True)
+        self.assertEqual(editar.count('value="Estante 1"'), 1 + editar.count('<option value="Estante 1">'))
+        self.assertIn('value="Cajón 4"', editar)
+
+    def test_varias_fotos(self):
+        png = b"\x89PNG\r\n\x1a\n"
+        base = {"codigo": "A1", "nombre": "Pieza", "categoria": "Lavadora"}
+        self.web.post("/repuestos/nuevo", data={
+            **base, "imagen": [(io.BytesIO(png + b"1"), "a.png"), (io.BytesIO(png + b"2"), "b.png")]})
+        self.web.post("/repuestos/1/editar", data={**base, "imagen": (io.BytesIO(png + b"3"), "c.png")})
+        carpeta = self.ruta.parent / "imagenes"
+
+        def guardadas():
+            editar = self.web.get("/repuestos/1/editar").get_data(as_text=True)
+            return [t.split('"')[0] for t in editar.split('name="archivo" value="')[1:]]
+
+        primera, segunda, tercera = guardadas()
+        cambiar = lambda archivo, accion: self.web.post(
+            "/repuestos/1/foto", data={"archivo": archivo, "accion": accion})
+        cambiar(tercera, "principal")
+        self.assertEqual(guardadas(), [tercera, primera, segunda])
+        cambiar(tercera, "quitar")
+        self.assertEqual(guardadas(), [primera, segunda])
+        self.assertFalse((carpeta / tercera).exists())
+        self.assertEqual(cambiar("../taller.db", "quitar").status_code, 400)
 
 
 if __name__ == "__main__":

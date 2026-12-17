@@ -11,7 +11,7 @@ import opciones
 # Lo unico que se puede abrir desde la vista de tecnico.
 DEL_TECNICO = {
     "mis_ordenes", "ver_orden", "guardar_taller", "agregar_linea", "quitar_linea",
-    "repuestos", "ver_repuesto", "imagen_repuesto",
+    "repuestos", "ver_repuesto", "imagen_repuesto", "bodega",
 }
 LIBRES = {"entrar", "static", None}
 

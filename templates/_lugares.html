@@ -1,0 +1,2 @@
+{# Cada lugar lleva a lo que hay en el. #}
+{% macro enlaces(texto) %}{% for u in texto | lugares %}<a class="lugar" href="{{ url_for('repuestos', lugar=u) }}">{{ u }}</a>{% if not loop.last %}<br>{% endif %}{% endfor %}{% endmacro %}

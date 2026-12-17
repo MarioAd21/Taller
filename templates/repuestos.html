@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_modelos.html" import modelos %}
+{% from "_lugares.html" import enlaces %}
 {% block titulo %}{{ 'Por pedir' if por_pedir else 'Repuestos' }}{% endblock %}
 {% block contenido %}
 <section class="tarjeta">
@@ -9,6 +10,8 @@
         <form class="buscador">
             <label>Buscar <input type="text" name="q" value="{{ q }}" placeholder="Nombre o código" autofocus></label>
             <label>Sirve para (modelo / marca) <input type="text" name="modelo" value="{{ modelo }}" placeholder="Ej: Efficace"></label>
+            <label>Lugar en bodega <input type="text" name="lugar" value="{{ lugar }}" list="lugares" autocomplete="off" placeholder="Ej: Estante A"></label>
+            <datalist id="lugares">{% for u in lugares %}<option value="{{ u }}">{% endfor %}</datalist>
             <label>Categoría
                 <select name="categoria">
                     <option value="">Todas</option>
@@ -17,6 +20,7 @@
             </label>
             {% if por_pedir %}<input type="hidden" name="por_pedir" value="1">{% endif %}
             <button class="boton">Buscar</button>
+            <a href="{{ url_for('bodega') }}" class="boton">Ver bodega</a>
             {% if not tecnico_actual %}
             <a href="{{ url_for('nuevo_repuesto') }}" class="boton verde">+ Nuevo repuesto</a>
             <a href="{{ url_for('escanear') }}" class="boton">Escanear</a>
@@ -48,7 +52,7 @@
     {% if repuestos %}
     <table class="listado">
         <thead>
-            <tr><th></th><th>Código</th><th>Nombre</th><th>Sirve para</th><th>Categoría</th><th>Ubicación</th><th>Precio</th><th>Quedan</th><th>Mínimo</th></tr>
+            <tr><th></th><th>Código</th><th>Nombre</th><th>Sirve para</th><th>Categoría</th><th>Lugar</th><th>Precio</th><th>Quedan</th><th>Mínimo</th></tr>
         </thead>
         <tbody>
         {% for r in repuestos %}
@@ -58,7 +62,7 @@
                 <td><a href="{{ url_for('ver_repuesto', repuesto_id=r.id) }}">{{ r.nombre }}</a></td>
                 <td class="modelos">{{ modelos(r.compatibilidad, modelo) }}</td>
                 <td>{{ r.categoria }}</td>
-                <td>{{ r.ubicacion }}</td>
+                <td>{{ enlaces(r.ubicacion) }}</td>
                 <td>${{ r.precio | miles }}</td>
                 <td><b>{{ r.cantidad }}</b></td>
                 <td>{{ r.minimo }}</td>
@@ -66,7 +70,7 @@
         {% endfor %}
         </tbody>
     </table>
-    {% elif q or categoria or modelo %}
+    {% elif q or categoria or modelo or lugar %}
         <p class="aviso">No se encontraron repuestos con esos datos.</p>
     {% elif por_pedir %}
         <p class="aviso ok">No hay nada que pedir.</p>
