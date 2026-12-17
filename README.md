@@ -55,6 +55,12 @@ no impide que alguien elija General.
 Cada repuesto puede tener uno o varios **lugares en bodega** (por ejemplo `Estante A - Repisa 2`). En **Repuestos**
 se busca por lugar, y **Ver bodega** muestra e imprime qué hay en cada uno.
 
+## Respaldo
+
+Al abrir el programa y cada hora se copia todo (órdenes, repuestos y fotos). En **Respaldo**
+conviene elegir un pendrive, otro disco o una carpeta de la nube. Ahí mismo se explica cómo
+recuperar.
+
 ## Presupuesto
 
 En cada orden se agregan repuestos (escaneando o buscando) y cobros como mano de obra.

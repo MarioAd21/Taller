@@ -539,6 +539,43 @@ class PruebasOrdenes(unittest.TestCase):
         self.assertFalse((carpeta / tercera).exists())
         self.assertEqual(cambiar("../taller.db", "quitar").status_code, 400)
 
+    def test_respaldo(self):
+        self.web.post("/orden/nueva", data=ORDEN)
+        self.web.post("/repuestos/nuevo", data={
+            "codigo": "A1", "nombre": "Pieza", "categoria": "Lavadora",
+            "imagen": (io.BytesIO(b"\x89PNG\r\n\x1a\n1"), "a.png")})
+        self.assertIn("Sin respaldo", self.web.get("/").get_data(as_text=True))
+        destino = self.ruta.parent / "pendrive"
+        self.web.post("/respaldo", data={"accion": "carpeta", "carpeta": str(destino)})
+        self.assertNotIn("Sin respaldo", self.web.get("/").get_data(as_text=True))
+
+        archivo = destino / f"taller-{date.today().isoformat()}.db"
+        conn = taller_db.conectar(archivo)
+        try:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM ordenes").fetchone()[0], 1)
+        finally:
+            conn.close()
+        self.assertEqual(len(list((destino / "imagenes").iterdir())), 1)
+
+        # Solo quedan los ultimos 30 dias.
+        for dia in range(1, 41):
+            (destino / f"taller-2000-01-{dia:02d}.db").write_bytes(b"")
+        self.web.post("/respaldo", data={"accion": "ahora"})
+        self.assertEqual(len(list(destino.glob("taller-*.db"))), 30)
+        self.assertTrue(archivo.exists())
+
+        # Desde otro PC no se puede elegir la carpeta.
+        ajeno = self.web.post("/respaldo", data={"accion": "carpeta", "carpeta": "x"},
+                              environ_base={"REMOTE_ADDR": "192.168.1.50"})
+        self.assertEqual(ajeno.status_code, 403)
+
+        # Si el destino falla se avisa en el menu.
+        ocupado = self.ruta.parent / "ocupado"
+        ocupado.write_text("es un archivo, no una carpeta")
+        self.web.post("/respaldo", data={"accion": "carpeta", "carpeta": str(ocupado)})
+        self.assertIn("No se pudo respaldar", self.web.get("/respaldo").get_data(as_text=True))
+        self.assertIn("Sin respaldo", self.web.get("/").get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -75,6 +75,7 @@ td.modelos { max-width: 280px; overflow-wrap: anywhere; }
 .ficha-foto .miniaturas img { width: 60px; height: 60px; object-fit: cover; border: 1px solid #b8c2cc; }
 .leido { display: flex; flex-wrap: wrap; gap: 20px; }
 .leido > img, .leido > .sin-foto { width: 220px; height: 180px; object-fit: contain; background: #f4f7f9; border-radius: 10px; }
+.buscador input.ancho-carpeta { width: 420px; max-width: 100%; }
 .galeria { display: flex; flex-wrap: wrap; gap: 14px; }
 .galeria form { display: flex; flex-direction: column; gap: 6px; width: 170px; text-align: center; margin: 0; }
 .galeria img { width: 170px; height: 130px; object-fit: contain; background: #f4f7f9; border-radius: 8px; }

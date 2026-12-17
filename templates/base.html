@@ -23,6 +23,7 @@
             <a href="{{ url_for('repuestos') }}">Repuestos</a>
             <a href="{{ url_for('pago_tecnicos') }}">Técnicos</a>
             {% if cuantas_atrasadas %}<a class="campana" href="{{ url_for('ordenes', atrasadas=1) }}">⚠ {{ cuantas_atrasadas }} {{ 'atrasada' if cuantas_atrasadas == 1 else 'atrasadas' }}</a>{% endif %}
+            <a href="{{ url_for('pantalla_respaldo') }}" {% if respaldo_atrasado %}class="campana"{% endif %}>{{ '⚠ Sin respaldo' if respaldo_atrasado else 'Respaldo' }}</a>
             <a href="{{ url_for('entrar') }}">Cambiar usuario</a>
             <a href="{{ url_for('nueva_orden') }}" class="boton verde">+ Nueva orden</a>
             {% endif %}

@@ -1,3 +1,4 @@
 datos/
+respaldos/
 *.db
 __pycache__/

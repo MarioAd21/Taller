@@ -12,6 +12,7 @@ import dinero
 import inventario
 import opciones
 import presupuesto
+import respaldo
 import alertas
 import perfiles
 import taller_db
@@ -340,6 +341,8 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
             )
         return redirect(url_for("ver_orden", numero=numero, _anchor="presupuesto"))
 
+    app.respaldo = respaldo.Respaldo(ruta_db)
+    respaldo.registrar(app, app.respaldo)
     perfiles.registrar(app, db)
     tecnicos.registrar(app, db)
     inventario.registrar(app, db, Path(ruta_db).parent / "imagenes", presupuesto.faltantes)
@@ -390,4 +393,5 @@ if __name__ == "__main__":
         print(f"  En los demás PC:   http://{ip}:{PUERTO}")
     if not os.environ.get("TALLER_SIN_NAVEGADOR"):
         threading.Timer(0.5, webbrowser.open, [f"http://127.0.0.1:{PUERTO}"]).start()
+    app.respaldo.iniciar()
     servidor.run()

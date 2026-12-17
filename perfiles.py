@@ -51,7 +51,11 @@ def registrar(app, db):
         atrasadas = alertas.atrasadas(db())
         if tecnico:
             atrasadas = [o for o in atrasadas if suya(o)]
-        return {"tecnico_actual": tecnico, "cuantas_atrasadas": len(atrasadas)}
+        return {
+            "tecnico_actual": tecnico,
+            "cuantas_atrasadas": len(atrasadas),
+            "respaldo_atrasado": not tecnico and app.respaldo.estado()["atrasado"],
+        }
 
     @app.route("/entrar", methods=["GET", "POST"])
     def entrar():

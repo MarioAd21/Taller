@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Respaldo{% endblock %}
+{% block contenido %}
+<section class="tarjeta taller">
+    <h2>Respaldo</h2>
+    {% if r.error %}
+    <p class="aviso error"><b>No se pudo respaldar.</b> Revise que la carpeta exista (¿está puesto el pendrive?).<br>
+        <small>{{ r.error }}</small></p>
+    {% elif r.ultimo %}
+    <p class="aviso {{ 'error' if r.atrasado else 'ok' }}">Último respaldo: <b>{{ r.ultimo.strftime('%d/%m/%Y %H:%M') }}</b></p>
+    {% else %}
+    <p class="aviso error">Todavía no hay respaldo.</p>
+    {% endif %}
+    <p>Se guarda en: <b>{{ r.carpeta }}</b></p>
+    {% if r.mismo_disco %}
+    <p class="aviso">Esta carpeta está en el mismo disco que el sistema: si el disco falla, se pierde
+        también la copia. Elija un pendrive, otro disco o una carpeta que se sincronice con la nube.</p>
+    {% endif %}
+    <p>Se hace solo al abrir el programa y cada hora. Se guardan los últimos 30 días.</p>
+    <form method="post"><button class="boton verde" name="accion" value="ahora">Respaldar ahora</button></form>
+</section>
+
+<section class="tarjeta taller">
+    <h2>Dónde guardar</h2>
+    {% if en_este_pc %}
+    <form method="post" class="buscador">
+        <label>Carpeta <input type="text" name="carpeta" value="{{ r.elegida }}" class="ancho-carpeta" placeholder="Ej: E:\Respaldo taller"></label>
+        <button class="boton" name="accion" value="carpeta">Guardar carpeta</button>
+    </form>
+    <p class="nota-dinero">Déjela vacía para usar la carpeta «respaldos» del sistema.</p>
+    {% else %}
+    <p>La carpeta solo se puede cambiar desde el PC principal.</p>
+    {% endif %}
+</section>
+
+<section class="tarjeta taller">
+    <h2>Cómo recuperar</h2>
+    <ol>
+        <li>Cierre el programa.</li>
+        <li>En la carpeta <b>datos</b>, borre <b>taller.db</b> y, si existen, <b>taller.db-journal</b> o <b>taller.db-wal</b>.</li>
+        <li>Copie ahí el respaldo de la fecha que quiera y cámbiele el nombre a <b>taller.db</b>.</li>
+        <li>Copie la carpeta <b>imagenes</b> del respaldo dentro de <b>datos</b>.</li>
+        <li>Abra el programa.</li>
+    </ol>
+</section>
+{% endblock %}
