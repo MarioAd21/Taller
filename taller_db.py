@@ -58,6 +58,8 @@ COLUMNAS_NUEVAS = {
         "diagnostico": "TEXT", "solucion": "TEXT", "estado_artefacto": "TEXT",
         "version": "INTEGER NOT NULL DEFAULT 0",
     },
+    "repuestos": {"costo": "INTEGER NOT NULL DEFAULT 0"},
+    "lineas": {"costo": "INTEGER NOT NULL DEFAULT 0"},
 }
 
 CAMPOS_TALLER = ("tecnico", "diagnostico", "solucion", "estado_artefacto", "boleta")

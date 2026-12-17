@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Buscar órdenes{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+    <h1>Buscar órdenes <small>({{ total }} ingresadas)</small></h1>
+
+    <form class="buscador">
+        <label>Nº orden <input type="number" name="numero" min="1" value="{{ filtros.numero }}" autofocus></label>
+        <label>RUT <input type="text" name="rut" value="{{ filtros.rut }}"></label>
+        <label>Nombre <input type="text" name="nombre" value="{{ filtros.nombre }}"></label>
+        <label>Fecha <input type="date" name="fecha" value="{{ filtros.fecha }}"></label>
+        <label>Estado
+            <select name="estado">
+                <option value="">Todos</option>
+                {% for e in opciones.ESTADOS %}<option {% if e == filtros.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}
+            </select>
+        </label>
+        <button class="boton">Buscar</button>
+        {% if filtrando %}<a href="{{ url_for('ordenes') }}">Ver todas</a>{% endif %}
+    </form>
+
+    {% if ordenes %}
+        {% include "_tabla_ordenes.html" %}
+    {% elif filtrando %}
+        <p class="aviso">No se encontraron órdenes con esos datos.</p>
+    {% else %}
+        <p>Todavía no hay órdenes.</p>
+    {% endif %}
+</section>
+{% endblock %}

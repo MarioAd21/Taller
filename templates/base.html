@@ -11,7 +11,8 @@
     <header class="barra no-imprimir">
         <a href="{{ url_for('panel') }}" class="marca"><img src="{{ url_for('static', filename='logo_central.svg') }}" alt="Central Repuestos"></a>
         <nav>
-            <a href="{{ url_for('panel') }}">Órdenes</a>
+            <a href="{{ url_for('panel') }}">Inicio</a>
+            <a href="{{ url_for('ordenes') }}">Buscar órdenes</a>
             <a href="{{ url_for('repuestos') }}">Repuestos</a>
             <a href="{{ url_for('nueva_orden') }}" class="boton verde">+ Nueva orden</a>
         </nav>

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, url_for
 
+import dinero
 import inventario
 import opciones
 import presupuesto
@@ -147,6 +148,16 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
 
     @app.route("/")
     def panel():
+        conn = db()
+        ultimas = conn.execute(
+            "SELECT * FROM ordenes ORDER BY numero_orden DESC LIMIT 8"
+        ).fetchall()
+        return render_template(
+            "panel.html", ordenes=ultimas, resumen=resumen(conn), dinero=dinero.resumen(conn)
+        )
+
+    @app.route("/ordenes")
+    def ordenes():
         filtros = {
             c: request.args.get(c, "").strip()
             for c in ("numero", "rut", "nombre", "fecha", "estado")
@@ -172,21 +183,21 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
         if "en_taller" in request.args:
             condiciones.append("estado != 'Entregada'")
         donde = "WHERE " + " AND ".join(condiciones) if condiciones else ""
-        ordenes = conn.execute(
+        encontradas = conn.execute(
             f"SELECT * FROM ordenes {donde} ORDER BY numero_orden DESC LIMIT 100",
             valores,
         ).fetchall()
 
         # Al buscar solo por numero se abre la ficha directamente.
-        if numero and len(ordenes) == 1 and not any(
+        if numero and len(encontradas) == 1 and not any(
             v for c, v in filtros.items() if c != "numero"
         ):
-            return redirect(url_for("ver_orden", numero=ordenes[0]["numero_orden"]))
+            return redirect(url_for("ver_orden", numero=encontradas[0]["numero_orden"]))
 
         total = conn.execute("SELECT COUNT(*) FROM ordenes").fetchone()[0]
         return render_template(
-            "panel.html", ordenes=ordenes, total=total,
-            filtros=filtros, filtrando=bool(condiciones), resumen=resumen(conn),
+            "ordenes.html", ordenes=encontradas, total=total,
+            filtros=filtros, filtrando=bool(condiciones),
         )
 
     @app.route("/orden/nueva", methods=["GET", "POST"])
@@ -283,7 +294,8 @@ def crear_app(ruta_db=CARPETA / "datos" / "taller.db"):
             return error_presupuesto(numero, "Complete la descripción, la cantidad y el valor")
         try:
             presupuesto.agregar(
-                db(), numero, repuesto and repuesto["id"], descripcion[:60], cantidad, valor
+                db(), numero, repuesto and repuesto["id"], descripcion[:60], cantidad, valor,
+                repuesto["costo"] if repuesto else 0,
             )
         except presupuesto.ErrorPresupuesto as error:
             return error_presupuesto(numero, str(error))

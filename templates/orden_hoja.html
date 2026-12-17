@@ -2,7 +2,7 @@
 {% block titulo %}Orden {{ '%05d' % datos.numero_orden }}{% endblock %}
 {% block contenido %}
 <div class="acciones no-imprimir">
-    {% if nueva %}<p class="aviso ok">Orden Nº {{ '%05d' % datos.numero_orden }} guardada.</p>{% endif %}
+    {% if nueva %}<p class="aviso ok">Orden Nº {{ '%05d' % datos.numero_orden }} guardada. Se imprimen 2 copias: cliente y taller.</p>{% endif %}
     {% if guardada %}<p class="aviso ok">Cambios guardados.</p>{% endif %}
     <button class="boton" onclick="window.print()">Imprimir / guardar PDF</button>
 </div>
@@ -95,4 +95,9 @@
 
 {% set editar = false %}
 {% include "_papel.html" %}
+{% if nueva %}
+{# Orden recien guardada: se imprimen dos copias, cliente y taller. #}
+<div class="segunda-copia">{% include "_papel.html" %}</div>
+<script src="{{ url_for('static', filename='imprimir.js') }}"></script>
+{% endif %}
 {% endblock %}

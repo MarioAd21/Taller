@@ -150,9 +150,12 @@ a.boton { text-decoration: none; }
 .firmas span { display: flex; align-items: flex-end; justify-content: center; height: 34px; border-bottom: var(--borde); margin-bottom: 2px; }
 .firmas .cedula { flex: .6; }
 
+.segunda-copia { display: none; }
+
 @page { size: letter; margin: 8mm; }
 @media print {
     .no-imprimir, .acciones { display: none !important; }
+    .segunda-copia { display: block; break-before: page; }
     body { background: #fff; }
     main { max-width: none; margin: 0; padding: 0; }
     .papel { box-shadow: none; margin: 0 auto; padding: 0; background: #fff;
@@ -220,5 +223,26 @@ a.boton { text-decoration: none; }
     .contadores .verde { --tono: #1f9d55; }
     .contadores .gris { --tono: #8a97a3; }
     .contadores a.activo, .contadores a:hover { outline: 2px solid var(--tono); }
+}
+@media screen {
+    .seccion { margin: 18px 0 10px; font-size: 1rem; text-transform: uppercase; letter-spacing: .5px; color: #0a3d82; }
+    .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .cifras > div { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: 14px;
+                    background: var(--degradado); color: #fff; box-shadow: 0 6px 16px rgba(10,61,130,.25); }
+    .cifras span { font-size: .85rem; font-weight: 600; }
+    .cifras b { font-size: 1.7rem; }
+    .cifras small { color: #dcf0ff; }
+    .dos-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+    .dos-columnas h1 { font-size: 1.05rem; }
+    .montos td + td, .montos th + th { text-align: right; white-space: nowrap; }
+    .montos .suma td { font-weight: 700; }
+    .nota-dinero { font-size: .85rem; color: #4b6584; }
+    .grafico { display: flex; gap: 2px; height: 230px; border-bottom: 1px solid #cfdbe6; margin-bottom: 26px; }
+    .columna { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; position: relative; }
+    .columna > span { position: absolute; bottom: -22px; font-size: .8rem; color: #4b6584; }
+    .pista { flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+    .valor { font-size: .75rem; color: #24364b; margin-bottom: 3px; white-space: nowrap; }
+    .barra-mes { width: 24px; background: #1369b8; border-radius: 4px 4px 0 0; }
+    .columna:hover .barra-mes, .columna:focus .barra-mes { background: #35a9e8; }
 }
 @media print { .portada, .resumen, .contadores { display: none; } }

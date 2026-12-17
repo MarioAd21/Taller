@@ -42,6 +42,8 @@
             </select>
         </label>
         <label>Precio de venta ($) <input type="text" name="precio" value="{{ r.precio or '' }}" inputmode="numeric"></label>
+        <label>Precio de costo ($) <input type="text" name="costo" value="{{ r.costo or '' }}" inputmode="numeric"
+               placeholder="Para calcular ganancia"></label>
         {% if not r.id %}
         <label>Cantidad que hay <input type="number" name="cantidad" min="0" value="{{ r.cantidad_inicial or '' }}"></label>
         {% endif %}

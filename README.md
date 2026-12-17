@@ -19,6 +19,12 @@ No usarlo en un wifi que se comparta con clientes.
 Las páginas de la carpeta `templates` no se abren con doble clic (se ven con códigos
 `{% ... %}`): solo funcionan a través del programa.
 
+## Inicio y dinero
+
+Los ingresos son lo cobrado: el abono al recibir la orden y el saldo al marcarla **Entregada**.
+La ganancia resta el costo de los repuestos usados (campo «Precio de costo» de cada repuesto).
+Las ventas de mesón no se registran todavía.
+
 ## Presupuesto
 
 En cada orden se agregan repuestos (escaneando o buscando) y cobros como mano de obra.

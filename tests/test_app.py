@@ -1,9 +1,11 @@
 import io
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
+import dinero
 import opciones
 import taller_db
 from APP import crear_app, formatear_rut
@@ -25,7 +27,8 @@ class PruebasOrdenes(unittest.TestCase):
         self.addCleanup(parche.stop)
         carpeta = tempfile.TemporaryDirectory()
         self.addCleanup(carpeta.cleanup)
-        self.web = crear_app(Path(carpeta.name) / "taller.db").test_client()
+        self.ruta = Path(carpeta.name) / "taller.db"
+        self.web = crear_app(self.ruta).test_client()
 
     def test_rut(self):
         self.assertEqual(formatear_rut("111111111"), "11.111.111-1")
@@ -43,7 +46,7 @@ class PruebasOrdenes(unittest.TestCase):
         self.assertEqual(cliente["domicilio"], "21 de Mayo")
         self.assertEqual(cliente["sector"], "Norte")
         self.assertIn("00001", self.web.get("/").get_data(as_text=True))
-        self.assertEqual(self.web.get("/?numero=1").location, "/orden/1")
+        self.assertEqual(self.web.get("/ordenes?numero=1").location, "/orden/1")
 
     def test_formulario_nuevo_tiene_todos_los_campos(self):
         pagina = self.web.get("/orden/nueva").get_data(as_text=True)
@@ -82,11 +85,11 @@ class PruebasOrdenes(unittest.TestCase):
         self.web.post("/orden/nueva", data={**ORDEN, "nombre": "María Pérez"})
         for consulta in ("nombre=maria", "rut=11111111", "rut=11.111", "fecha=2026-12-16",
                          "estado=Recibida"):
-            pagina = self.web.get(f"/?{consulta}").get_data(as_text=True)
+            pagina = self.web.get(f"/ordenes?{consulta}").get_data(as_text=True)
             self.assertIn("María Pérez", pagina, consulta)
         for consulta in ("numero=99", "numero=abc", "numero=" + "9" * 30, "nombre=zzz",
                          "estado=Entregada", "numero=1&nombre=zzz"):
-            pagina = self.web.get(f"/?{consulta}").get_data(as_text=True)
+            pagina = self.web.get(f"/ordenes?{consulta}").get_data(as_text=True)
             self.assertIn("No se encontraron", pagina, consulta)
 
     def test_trabajo_del_tecnico(self):
@@ -240,7 +243,7 @@ class PruebasOrdenes(unittest.TestCase):
         for estado in opciones.ESTADOS:
             self.assertIn(opciones.CONTADORES[estado][0], pagina)
         self.assertIn("<b>1</b> órdenes en el taller", pagina)
-        en_taller = self.web.get("/?en_taller=1").get_data(as_text=True)
+        en_taller = self.web.get("/ordenes?en_taller=1").get_data(as_text=True)
         self.assertNotIn("Otra Persona", en_taller)
         self.assertIn("Cliente de Prueba", en_taller)
 
@@ -255,6 +258,52 @@ class PruebasOrdenes(unittest.TestCase):
                 web = crear_app(ruta).test_client()
                 self.assertEqual(web.post("/orden/nueva", data=ORDEN).location,
                                  "/orden/10001?nueva=1")
+
+    def test_dinero(self):
+        hoy = date.today().isoformat()
+        self.web.post("/repuestos/nuevo", data={
+            "codigo": "MOT1", "nombre": "Motor", "categoria": "Lavadora",
+            "precio": "95000", "costo": "60000", "cantidad": "5"})
+        for numero in (1, 2):
+            self.web.post("/orden/nueva", data={**ORDEN, "fecha": hoy})
+            self.web.post(f"/orden/{numero}/lineas", data={"codigo": "MOT1", "cantidad": "1"})
+
+        def estado(numero, nuevo, version):
+            self.assertEqual(self.web.post(f"/orden/{numero}/taller", data={
+                "version": version, "estado": nuevo}).status_code, 302)
+
+        def cifras():
+            conn = taller_db.conectar(self.ruta)
+            try:
+                return dinero.resumen(conn)
+            finally:
+                conn.close()
+
+        estado(1, "Aprobada", "0")
+        self.assertEqual(cifras()["por_cobrar"], 80000)
+        self.assertEqual(cifras()["mes"]["ingresos"], 30000)  # solo los dos abonos
+        estado(1, "Entregada", "1")
+        # La segunda la rechaza el cliente: no se cobra ni se gasta el repuesto.
+        estado(2, "Rechazada", "0")
+        estado(2, "Entregada", "1")
+
+        r = cifras()
+        self.assertEqual(r["mes"]["ingresos"], 110000)
+        self.assertEqual(r["mes"]["costo"], 60000)
+        self.assertEqual(r["mes"]["ganancia"], 50000)
+        self.assertEqual(r["hoy"]["ingresos"], 110000)
+        self.assertEqual(r["por_cobrar"], 0)
+        self.assertEqual(r["inventario"]["costo"], 4 * 60000)
+        self.assertIn("110.000", self.web.get("/").get_data(as_text=True))
+
+    def test_imprime_dos_copias_solo_al_guardar(self):
+        destino = self.web.post("/orden/nueva", data=ORDEN).location
+        nueva = self.web.get(destino).get_data(as_text=True)
+        self.assertEqual(nueva.count('<article class="papel">'), 2)
+        self.assertIn("imprimir.js", nueva)
+        despues = self.web.get("/orden/1").get_data(as_text=True)
+        self.assertEqual(despues.count('<article class="papel">'), 1)
+        self.assertNotIn("imprimir.js", despues)
 
 
 if __name__ == "__main__":

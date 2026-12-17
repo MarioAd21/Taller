@@ -9,58 +9,94 @@
     </div>
 </section>
 
+<h2 class="seccion">Dinero</h2>
+<div class="cifras">
+    <div><span>Cobrado hoy</span><b>${{ dinero.hoy.ingresos | miles }}</b></div>
+    <div><span>Ingresos del mes</span><b>${{ dinero.mes.ingresos | miles }}</b>
+        <small>Mes anterior: ${{ dinero.anterior.ingresos | miles }}</small></div>
+    <div><span>Ganancia del mes</span><b>${{ dinero.mes.ganancia | miles }}</b>
+        <small>Mes anterior: ${{ dinero.anterior.ganancia | miles }}</small></div>
+    <div><span>Por cobrar</span><b>${{ dinero.por_cobrar | miles }}</b>
+        <small>Aprobadas y reparadas sin entregar</small></div>
+</div>
+
+<div class="dos-columnas">
+    <section class="tarjeta">
+        <h1>Ingresos por mes</h1>
+        <div class="grafico">
+            {% for m in dinero.meses %}
+            <div class="columna" tabindex="0"
+                 title="{{ m.nombre }}: ingresos ${{ m.ingresos | miles }}, ganancia ${{ m.ganancia | miles }}, {{ m.entregadas }} entregadas">
+                <div class="pista">
+                    <span class="valor">{% if m.ingresos %}${{ m.ingresos | miles }}{% endif %}</span>
+                    <div class="barra-mes" style="height: {{ m.alto * 0.82 }}%"></div>
+                </div>
+                <span>{{ m.nombre }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="tarjeta">
+        <h1>Detalle del mes</h1>
+        <table class="listado montos">
+            <tr><td>Revisiones (abonos)</td><td>${{ dinero.mes.revisiones | miles }}</td></tr>
+            <tr><td>Saldos cobrados al entregar</td><td>${{ dinero.mes.saldos | miles }}</td></tr>
+            <tr class="suma"><td>Ingresos</td><td>${{ dinero.mes.ingresos | miles }}</td></tr>
+            <tr><td>Costo de repuestos usados</td><td>−${{ dinero.mes.costo | miles }}</td></tr>
+            <tr class="suma"><td>Ganancia</td><td>{% if dinero.mes.ganancia < 0 %}−{% endif %}${{ dinero.mes.ganancia | abs | miles }}</td></tr>
+        </table>
+        <p class="nota-dinero">Trabajo entregado ({{ dinero.mes.entregadas }} órdenes):
+            repuestos ${{ dinero.mes.repuestos | miles }} · mano de obra y otros ${{ dinero.mes.mano_obra | miles }}</p>
+        {% if dinero.sin_costo %}
+        <p class="aviso">Hay {{ dinero.sin_costo }} repuesto(s) entregados sin precio de costo:
+            la ganancia real es menor. Complételo en Repuestos.</p>
+        {% endif %}
+    </section>
+
+    <section class="tarjeta">
+        <h1>Por técnico este mes</h1>
+        {% if dinero.tecnicos %}
+        <table class="listado montos">
+            <tr><th>Técnico</th><th>Entregadas</th><th>Trabajo</th></tr>
+            {% for nombre, t in dinero.tecnicos %}
+            <tr><td>{{ nombre }}</td><td>{{ t.ordenes }}</td><td>${{ t.trabajo | miles }}</td></tr>
+            {% endfor %}
+        </table>
+        {% else %}<p>Todavía no hay órdenes entregadas este mes.</p>{% endif %}
+    </section>
+
+    <section class="tarjeta">
+        <h1>Otros montos</h1>
+        <table class="listado montos">
+            <tr><td>Presupuestos esperando respuesta</td><td>${{ dinero.esperando | miles }}</td></tr>
+            <tr><td>Inventario a precio de venta</td><td>${{ dinero.inventario.venta | miles }}</td></tr>
+            <tr><td>Inventario a precio de costo</td><td>${{ dinero.inventario.costo | miles }}</td></tr>
+        </table>
+        <p class="nota-dinero">No incluye ventas de mesón: las salidas de inventario sin orden no registran cobro.</p>
+    </section>
+</div>
+
+<h2 class="seccion">Taller</h2>
 <div class="resumen">
-    <a href="{{ url_for('panel', en_taller=1) }}"><b>{{ resumen.en_taller }}</b> órdenes en el taller</a>
+    <a href="{{ url_for('ordenes', en_taller=1) }}"><b>{{ resumen.en_taller }}</b> órdenes en el taller</a>
     <a href="{{ url_for('repuestos', por_pedir=1) }}"><b>{{ resumen.por_pedir }}</b> repuestos por pedir</a>
 </div>
 
 <div class="contadores">
     {% for estado in opciones.ESTADOS %}
     {% set texto, color = opciones.CONTADORES[estado] %}
-    <a href="{{ url_for('panel', estado=estado) }}" class="{{ color }} {% if filtros.estado == estado %}activo{% endif %}">
+    <a href="{{ url_for('ordenes', estado=estado) }}" class="{{ color }}">
         <b>{{ resumen.estados.get(estado, 0) }}</b><span>{{ texto }}</span>
     </a>
     {% endfor %}
 </div>
 
 <section class="tarjeta">
-    <h1>Órdenes de trabajo <small>({{ total }} ingresadas)</small></h1>
-
-    <form class="buscador">
-        <label>Nº orden <input type="number" name="numero" min="1" value="{{ filtros.numero }}"></label>
-        <label>RUT <input type="text" name="rut" value="{{ filtros.rut }}"></label>
-        <label>Nombre <input type="text" name="nombre" value="{{ filtros.nombre }}"></label>
-        <label>Fecha <input type="date" name="fecha" value="{{ filtros.fecha }}"></label>
-        <label>Estado
-            <select name="estado">
-                <option value="">Todos</option>
-                {% for e in opciones.ESTADOS %}<option {% if e == filtros.estado %}selected{% endif %}>{{ e }}</option>{% endfor %}
-            </select>
-        </label>
-        <button class="boton">Buscar</button>
-        {% if filtrando %}<a href="{{ url_for('panel') }}">Ver todas</a>{% endif %}
-    </form>
-
+    <h1>Últimas órdenes</h1>
     {% if ordenes %}
-    <table class="listado">
-        <thead>
-            <tr><th>Nº</th><th>Fecha</th><th>Cliente</th><th>Celular</th><th>Artefacto</th><th>Estado</th></tr>
-        </thead>
-        <tbody>
-        {% for o in ordenes %}
-            <tr>
-                <td><a href="{{ url_for('ver_orden', numero=o.numero_orden) }}">{{ '%05d' % o.numero_orden }}</a></td>
-                <td>{{ o.fecha | fecha_cl }}</td>
-                <td>{{ o.nombre }}</td>
-                <td>{{ o.celular }}</td>
-                <td>{{ o.producto }} {{ o.marca_modelo }}</td>
-                <td><span class="chip {{ opciones.CONTADORES.get(o.estado, ('', 'celeste'))[1] }}">{{ o.estado }}</span></td>
-            </tr>
-        {% endfor %}
-        </tbody>
-    </table>
-    {% elif filtrando %}
-        <p class="aviso">No se encontraron órdenes con esos datos.</p>
+        {% include "_tabla_ordenes.html" %}
+        <p><a href="{{ url_for('ordenes') }}">Buscar entre todas las órdenes →</a></p>
     {% else %}
         <p>Todavía no hay órdenes. Pulse <b>+ Nueva orden</b> para ingresar la primera.</p>
     {% endif %}

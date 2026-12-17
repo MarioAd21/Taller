@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS lineas (
     descripcion TEXT NOT NULL,
     cantidad INTEGER NOT NULL,
     valor INTEGER NOT NULL,       -- precio por unidad al momento de agregarlo
-    descontado INTEGER NOT NULL DEFAULT 0
+    descontado INTEGER NOT NULL DEFAULT 0,
+    costo INTEGER NOT NULL DEFAULT 0
 );
 """
 
@@ -53,7 +54,7 @@ def _comprobar_abierta(conn, numero):
         )
 
 
-def agregar(conn, numero, repuesto_id, descripcion, cantidad, valor):
+def agregar(conn, numero, repuesto_id, descripcion, cantidad, valor, costo=0):
     with conn:
         conn.execute("BEGIN IMMEDIATE")
         _comprobar_abierta(conn, numero)
@@ -63,9 +64,9 @@ def agregar(conn, numero, repuesto_id, descripcion, cantidad, valor):
         if total >= MAXIMO_LINEAS:
             raise ErrorPresupuesto(f"La ficha admite hasta {MAXIMO_LINEAS} renglones")
         conn.execute(
-            "INSERT INTO lineas (numero_orden, repuesto_id, descripcion, cantidad, valor) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (numero, repuesto_id, descripcion, cantidad, valor),
+            "INSERT INTO lineas (numero_orden, repuesto_id, descripcion, cantidad, valor, costo) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (numero, repuesto_id, descripcion, cantidad, valor, costo),
         )
 
 
@@ -76,6 +77,18 @@ def quitar(conn, numero, linea_id):
         conn.execute("DELETE FROM lineas WHERE id = ? AND numero_orden = ?", (linea_id, numero))
 
 
+def rechazada(conn, numero):
+    """True si la ultima decision sobre la orden fue el rechazo del cliente."""
+    decisiones = ("Rechazada", "Aprobada", *ESTADOS_COMPROMETIDOS, "Reparada")
+    marcas = ", ".join("?" * len(decisiones))
+    fila = conn.execute(
+        f"SELECT estado FROM historial WHERE numero_orden = ? AND estado IN ({marcas}) "
+        "ORDER BY id DESC LIMIT 1",
+        (numero, *decisiones),
+    ).fetchone()
+    return fila is not None and fila["estado"] == "Rechazada"
+
+
 def ajustar_stock(conn, numero, estado):
     """Descuenta o devuelve repuestos segun el nuevo estado.
 
@@ -83,6 +96,8 @@ def ajustar_stock(conn, numero, estado):
     no se guarda nada.
     """
     usar = estado in ESTADOS_USADOS
+    if estado == "Entregada" and rechazada(conn, numero):
+        usar = False  # se devuelve el artefacto sin instalar los repuestos
     pendientes = conn.execute(
         "SELECT * FROM lineas WHERE numero_orden = ? AND repuesto_id IS NOT NULL "
         "AND descontado = ?",

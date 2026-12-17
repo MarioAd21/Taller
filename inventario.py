@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS repuestos (
     nombre TEXT NOT NULL,
     categoria TEXT NOT NULL,
     precio INTEGER NOT NULL DEFAULT 0,
+    costo INTEGER NOT NULL DEFAULT 0,
     cantidad INTEGER NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
     minimo INTEGER NOT NULL DEFAULT 0,
     ubicacion TEXT, dimensiones TEXT, compatibilidad TEXT, descripcion TEXT,
@@ -35,7 +36,7 @@ CREATE TABLE IF NOT EXISTS movimientos (
 """
 
 CAMPOS = (
-    "codigo", "nombre", "categoria", "precio", "minimo",
+    "codigo", "nombre", "categoria", "precio", "costo", "minimo",
     "ubicacion", "dimensiones", "compatibilidad", "descripcion",
 )
 TIPOS = ("Entrada", "Salida", "Conteo")
@@ -62,7 +63,7 @@ def leer_repuesto(form):
         errores.append("El código admite hasta 15 letras, números o guiones, sin espacios")
     if datos["categoria"] and datos["categoria"] not in opciones.CATEGORIAS:
         errores.append("Categoría desconocida")
-    for campo, nombre in (("precio", "Precio"), ("minimo", "Stock mínimo")):
+    for campo, nombre in (("precio", "Precio"), ("costo", "Precio de costo"), ("minimo", "Stock mínimo")):
         valor = numero(datos[campo] or "0")
         if valor is None:
             errores.append(f"{nombre}: escriba solo números")
