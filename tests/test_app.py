@@ -2,6 +2,7 @@ import io
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import opciones
 import taller_db
@@ -18,6 +19,10 @@ ORDEN = {
 
 class PruebasOrdenes(unittest.TestCase):
     def setUp(self):
+        # Las pruebas usan ordenes 1, 2, 3; la numeracion real se prueba aparte.
+        parche = mock.patch.object(opciones, "PRIMER_NUMERO", 1)
+        parche.start()
+        self.addCleanup(parche.stop)
         carpeta = tempfile.TemporaryDirectory()
         self.addCleanup(carpeta.cleanup)
         self.web = crear_app(Path(carpeta.name) / "taller.db").test_client()
@@ -238,6 +243,18 @@ class PruebasOrdenes(unittest.TestCase):
         en_taller = self.web.get("/?en_taller=1").get_data(as_text=True)
         self.assertNotIn("Otra Persona", en_taller)
         self.assertIn("Cliente de Prueba", en_taller)
+
+    def test_numeracion_parte_en_10000(self):
+        with tempfile.TemporaryDirectory() as carpeta:
+            ruta = Path(carpeta) / "nueva.db"
+            with mock.patch.object(opciones, "PRIMER_NUMERO", 10000):
+                web = crear_app(ruta).test_client()
+                self.assertEqual(web.post("/orden/nueva", data=ORDEN).location,
+                                 "/orden/10000?nueva=1")
+                # Al reiniciar el programa sigue, no vuelve a empezar.
+                web = crear_app(ruta).test_client()
+                self.assertEqual(web.post("/orden/nueva", data=ORDEN).location,
+                                 "/orden/10001?nueva=1")
 
 
 if __name__ == "__main__":

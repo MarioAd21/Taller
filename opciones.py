@@ -1,5 +1,8 @@
 """Listas del taller. Para agregar o quitar personas u opciones, edite aqui."""
 
+# Numero de la primera orden del sistema (sigue despues del talonario en papel).
+PRIMER_NUMERO = 10000
+
 TECNICOS = ["Nector Ruminot", "Edison Perez", "Cristian Gomez"]
 
 RECEPCIONISTAS = ["Maria Villalobos", "Mario Antipan (hijo)", "Mario Antipan (padre)"]

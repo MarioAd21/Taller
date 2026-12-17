@@ -3,6 +3,7 @@ import sqlite3
 from pathlib import Path
 
 import inventario
+import opciones
 import presupuesto
 
 ESQUEMA = """
@@ -95,7 +96,20 @@ def crear(ruta):
             "SELECT numero_orden, estado, fecha, tecnico FROM ordenes "
             "WHERE numero_orden NOT IN (SELECT numero_orden FROM historial)"
         )
+        _fijar_numeracion(conn, opciones.PRIMER_NUMERO)
     conn.close()
+
+
+def _fijar_numeracion(conn, primero):
+    """La proxima orden sera al menos la numero `primero`. Nunca retrocede."""
+    conn.execute(
+        "INSERT INTO sqlite_sequence (name, seq) SELECT 'ordenes', 0 "
+        "WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'ordenes')"
+    )
+    conn.execute(
+        "UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'ordenes'",
+        (primero - 1,),
+    )
 
 
 def guardar_orden(conn, datos):
